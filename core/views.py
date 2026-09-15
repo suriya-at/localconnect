@@ -170,13 +170,18 @@ class PeopleView(LoginRequiredMixin, ListView):
 
 
     
+@login_required
 def person_form(request):
 
     if request.method == "POST":
-        form = PersonForm(request.POST)
+        form = PersonForm(request.POST, request.FILES)
 
         if form.is_valid():
-            form.save()
+            person = form.save(commit=False)
+            person.user = request.user
+            person.save()
+            form.save_m2m()
+            messages.success(request, "Profile created successfully!")
             return redirect("people")
     else:
         form = PersonForm()
@@ -184,20 +189,18 @@ def person_form(request):
     return render(request, "core/person_form.html", {
         "form": form
     })
+
 @login_required
 def edit_person(request):
 
-    person = Person.objects.get(user=request.user)
+    person = get_object_or_404(Person, user=request.user)
 
     if request.method == "POST":
-        form = PersonForm(request.POST, instance=person)
+        form = PersonForm(request.POST, request.FILES, instance=person)
 
         if form.is_valid():
             form.save()
-            messages.success(
-        request,
-        "Profile updated successfully!"
-    )
+            messages.success(request, "Profile updated successfully!")
             return redirect("people")
 
     else:
@@ -206,6 +209,7 @@ def edit_person(request):
     return render(request, "core/person_form.html", {
         "form": form
     })
+
 class PersonDeleteView(LoginRequiredMixin, DeleteView):
     model = Person
     template_name = "core/confirm_delete.html"
@@ -347,6 +351,7 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.user = self.request.user
+        messages.success(self.request, "Profile created successfully!")
         return super().form_valid(form)
  
 class PersonUpdateView(LoginRequiredMixin, UpdateView):
@@ -359,6 +364,11 @@ class PersonUpdateView(LoginRequiredMixin, UpdateView):
         return Person.objects.filter(
             user=self.request.user
         )
+
+    def form_valid(self, form):
+        messages.success(self.request, "Profile updated successfully!")
+        return super().form_valid(form)
+
     
 class DeleteAccountView(LoginRequiredMixin, View):
 

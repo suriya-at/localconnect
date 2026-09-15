@@ -9,7 +9,27 @@ class PersonForm(forms.ModelForm):
 
     class Meta:
         model = Person
-        fields = ["name","location", "skills", "profile_picture"]
+        fields = ["name", "location", "skills", "profile_picture"]
+        widgets = {
+            "name": forms.TextInput(attrs={
+                "class": "form-control",
+                "placeholder": "Enter full name"
+            }),
+            "location": forms.TextInput(attrs={
+                "id": "id_location",
+                "class": "form-control",
+                "placeholder": "Click 'Select Location' to pick via map"
+            }),
+        }
+
+    def clean_location(self):
+        location = self.cleaned_data.get("location", "").strip()
+        if not location:
+            raise forms.ValidationError("Location cannot be empty. Please select a valid location.")
+        if len(location) > 100:
+            # Trim formatted address if longer than model max_length
+            location = location[:100]
+        return location
         
 
 class RegisterForm(forms.ModelForm):

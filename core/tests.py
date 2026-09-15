@@ -393,4 +393,56 @@ class DeleteAccountViewTest(TestCase):
         self.client.login(username="accountdeluser", password="password123")
         response = self.client.post("/delete-account/")
         self.assertRedirects(response, "/login/")
-        self.assertFalse(User.objects.filter(id=self.user.id).exists())
+        self.assertFalse(User.objects.filter(id=self.user.id).exists())
+
+
+class LocationFeatureTest(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="locationuser",
+            password="password123"
+        )
+
+    def test_person_form_valid_location(self):
+        from .forms import PersonForm
+        form = PersonForm(data={
+            "name": "Location Test",
+            "location": "Bengaluru, Karnataka, India"
+        })
+        self.assertTrue(form.is_valid())
+
+    def test_person_form_empty_location(self):
+        from .forms import PersonForm
+        form = PersonForm(data={
+            "name": "Location Test",
+            "location": "   "
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("location", form.errors)
+
+    def test_create_person_with_location(self):
+        self.client.login(username="locationuser", password="password123")
+        response = self.client.post("/person-form/", {
+            "name": "New Person",
+            "location": "Mumbai, Maharashtra, India"
+        })
+        self.assertEqual(response.status_code, 302)
+        person = Person.objects.get(user=self.user)
+        self.assertEqual(person.location, "Mumbai, Maharashtra, India")
+
+    def test_edit_person_location(self):
+        person = Person.objects.create(
+            user=self.user,
+            name="Original Person",
+            location="Old Location"
+        )
+        self.client.login(username="locationuser", password="password123")
+        response = self.client.post(f"/edit/{person.id}/", {
+            "name": "Updated Person",
+            "location": "New York, NY, USA"
+        })
+        self.assertEqual(response.status_code, 302)
+        person.refresh_from_db()
+        self.assertEqual(person.location, "New York, NY, USA")
+
