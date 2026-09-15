@@ -445,4 +445,15 @@ class LocationFeatureTest(TestCase):
         self.assertEqual(response.status_code, 302)
         person.refresh_from_db()
         self.assertEqual(person.location, "New York, NY, USA")
+
+    def test_create_person_with_manual_location(self):
+        self.client.login(username="locationuser", password="password123")
+        response = self.client.post("/person-form/", {
+            "name": "Manual Location Person",
+            "location": "Custom Typed Location 123 Street"
+        })
+        self.assertEqual(response.status_code, 302)
+        person = Person.objects.get(name="Manual Location Person")
+        self.assertEqual(person.location, "Custom Typed Location 123 Street")
+
 

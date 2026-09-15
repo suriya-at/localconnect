@@ -18,7 +18,7 @@ class PersonForm(forms.ModelForm):
             "location": forms.TextInput(attrs={
                 "id": "id_location",
                 "class": "form-control",
-                "placeholder": "Click 'Select Location' to pick via map"
+                "placeholder": "Type location manually or click 'Select Location'"
             }),
         }
 
