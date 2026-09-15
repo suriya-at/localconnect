@@ -1,0 +1,175 @@
+
+{% load static %}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>People - LocaConnect</title>
+    <link rel="stylesheet" href="{% static 'core/style.css' %}">
+</head>
+
+<body class="{{ theme }}">
+
+    <h1>People</h1>
+    <p>Welcome, {{ user.username }}!</p>
+
+    <!-- Navigation -->
+    <p>
+        <a href="{% url 'logout' %}">Logout</a> |
+        <a href="{% url 'set_theme' %}?theme=light">Light</a> |
+        <a href="{% url 'set_theme' %}?theme=dark">Dark</a>
+    </p>
+
+    <!-- Messages -->
+    {% for message in messages %}
+        <p>{{ message }}</p>
+    {% endfor %}
+
+    <!-- Follow Requests -->
+    {% if pending_incoming_requests %}
+        <h3>Follow Requests</h3>
+
+        {% for req in pending_incoming_requests %}
+            <p>
+                <strong>@{{ req.sender.username }}</strong>
+                wants to follow you.
+
+                <form method="POST"
+                      action="{% url 'accept_follow_request' req.id %}"
+                      style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit">Accept</button>
+                </form>
+
+                <form method="POST"
+                      action="{% url 'reject_follow_request' req.id %}"
+                      style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit">Reject</button>
+                </form>
+            </p>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Search -->
+    <form method="GET">
+        <input
+            type="text"
+            name="location"
+            placeholder="Location"
+            value="{{ location|default:'' }}"
+        >
+
+        <input
+            type="text"
+            name="skill"
+            placeholder="Skill"
+            value="{{ skill|default:'' }}"
+        >
+
+        <button type="submit">Search</button>
+    </form>
+
+    <hr>
+
+    <!-- People -->
+    {% for person in persons %}
+
+        <div class="person">
+            <strong>{{ person.name }}</strong>
+            <span> · {{ person.location }}</span>
+
+            <a href="{% url 'person_detail' person.pk %}">
+                Profile
+            </a>
+
+            {% if person.user and person.user != user %}
+
+                {% if person.follow_status == 'accepted' %}
+
+                    <span>Following ✓</span>
+
+                    <a href="{% url 'chat_user' person.user.username %}">
+                        Message
+                    </a>
+
+                {% elif person.follow_status == 'sent_pending' %}
+
+                    <span>Requested</span>
+
+                    <form method="POST"
+                          action="{% url 'cancel_follow_request' person.user.id %}"
+                          style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">Cancel</button>
+                    </form>
+
+                {% elif person.follow_status == 'received_pending' %}
+
+                    <span>Wants to follow you</span>
+
+                    <form method="POST"
+                          action="{% url 'accept_follow_request' person.incoming_request_id %}"
+                          style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">Accept</button>
+                    </form>
+
+                {% else %}
+
+                    <form method="POST"
+                          action="{% url 'send_follow_request' person.user.id %}"
+                          style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">Follow</button>
+                    </form>
+
+                {% endif %}
+
+            {% endif %}
+
+            {% if person.user == user %}
+                <a href="{% url 'edit_person_cbv' person.id %}">Edit</a>
+                <a href="{% url 'delete_person' person.pk %}">Delete</a>
+            {% endif %}
+
+        </div>
+
+    {% empty %}
+
+        <p>No people found.</p>
+
+    {% endfor %}
+
+    <!-- Pagination -->
+    {% if is_paginated %}
+        <div class="pagination">
+
+            {% if page_obj.has_previous %}
+                <a href="?location={{ location|urlencode }}&skill={{ skill|urlencode }}&page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+            {% endif %}
+
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+
+            {% if page_obj.has_next %}
+                <a href="?location={{ location|urlencode }}&skill={{ skill|urlencode }}&page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+            {% endif %}
+
+        </div>
+    {% endif %}
+
+    <hr>
+
+    <!-- Delete Account -->
+    <form method="POST" action="{% url 'delete_account' %}">
+        {% csrf_token %}
+        <button type="submit">Delete Account</button>
+    </form>
+
+</body>
+</html>
+

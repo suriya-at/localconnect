@@ -1,0 +1,46 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 40px;
+    background: white;
+    color: black;
+}
+
+h1 {
+    color: darkblue;
+}
+
+p {
+    font-size: 18px;
+}
+
+a {
+    margin-right: 10px;
+}
+
+
+/* Dark Mode */
+
+body.dark {
+    background: #121212;
+    color: white;
+}
+
+body.dark h1 {
+    color: white;
+}
+
+body.dark a {
+    color: #66b3ff;
+}
+
+body.dark input {
+    background: #222;
+    color: white;
+    border: 1px solid #555;
+}
+
+body.dark button {
+    background: #333;
+    color: white;
+    border: 1px solid #777;
+}

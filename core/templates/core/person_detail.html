@@ -1,0 +1,23 @@
+<h1>{{ person.name }}</h1>
+{% if person.profile_picture %}
+    <img
+        src="{{ person.profile_picture.url }}"
+        width="150"
+        alt="Profile picture"
+    >
+{% else %}
+    <p>No profile picture.</p>
+{% endif %}
+<p>Location: {{ person.location }}
+       Skills:
+
+    {% for skill in person.skills.all %}
+        {{ skill.name }}
+    {% empty %}
+        No skills added.
+    {% endfor %}
+</p>
+
+<a href="{% url 'people' %}">
+    Back to People
+</a>

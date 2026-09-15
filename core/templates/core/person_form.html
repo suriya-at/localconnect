@@ -1,0 +1,13 @@
+<h1>Add Person</h1>
+
+<<form method="POST" enctype="multipart/form-data">>
+
+    {% csrf_token %}
+
+    {{ form.as_p }}
+
+    <button type="submit">
+        Submit
+    </button>
+
+</form>
