@@ -371,3 +371,26 @@ class PersonAPITest(TestCase):
                 location="Chennai"
             ).exists()
         )
+
+
+class DeleteAccountViewTest(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="accountdeluser",
+            password="password123"
+        )
+
+    def test_delete_account_get_confirmation(self):
+        self.client.login(username="accountdeluser", password="password123")
+        response = self.client.get("/delete-account/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "core/confirm_delete_account.html")
+        self.assertContains(response, "Delete Account")
+        self.assertContains(response, "@accountdeluser")
+
+    def test_delete_account_post_deletes_user(self):
+        self.client.login(username="accountdeluser", password="password123")
+        response = self.client.post("/delete-account/")
+        self.assertRedirects(response, "/login/")
+        self.assertFalse(User.objects.filter(id=self.user.id).exists())

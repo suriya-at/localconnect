@@ -165,10 +165,9 @@
     <hr>
 
     <!-- Delete Account -->
-    <form method="POST" action="{% url 'delete_account' %}">
-        {% csrf_token %}
-        <button type="submit">Delete Account</button>
-    </form>
+    <p style="margin-top: 20px;">
+        <a href="{% url 'delete_account' %}" style="color: #ff4d4f; font-weight: bold; text-decoration: none;">Delete Account</a>
+    </p>
 
 </body>
 </html>

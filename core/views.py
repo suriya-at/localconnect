@@ -362,11 +362,16 @@ class PersonUpdateView(LoginRequiredMixin, UpdateView):
     
 class DeleteAccountView(LoginRequiredMixin, View):
 
+    def get(self, request):
+        theme = request.session.get("theme", "light")
+        return render(request, "core/confirm_delete_account.html", {"theme": theme})
+
     def post(self, request):
         user = request.user
 
         logout(request)
         user.delete()
+        messages.success(request, "Your account has been deleted successfully.")
 
         return redirect("login")
     
