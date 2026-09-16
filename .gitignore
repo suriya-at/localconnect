@@ -6,6 +6,7 @@
 # Database
 *.sqlite3
 *.db
+datadump.json
 
 # Media & Uploads
 /media/

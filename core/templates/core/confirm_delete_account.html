@@ -1,100 +1,38 @@
 {% load static %}
 
 <!DOCTYPE html>
+
 <html>
 <head>
-    <title>Confirm Delete Account - LocaConnect</title>
+    <title>Delete Account - LocaConnect</title>
     <link rel="stylesheet" href="{% static 'core/style.css' %}">
-    <style>
-        .confirm-box {
-            max-width: 480px;
-            margin: 60px auto;
-            padding: 30px;
-            border: 1px solid #ffccc7;
-            border-radius: 8px;
-            background-color: #fff2f0;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            font-family: inherit;
-        }
-        .confirm-box h1 {
-            color: #cf1322;
-            margin-top: 0;
-            font-size: 24px;
-        }
-        .confirm-box p {
-            color: #434343;
-            line-height: 1.5;
-        }
-        .warning-text {
-            background-color: #fff1f0;
-            border-left: 4px solid #ff4d4f;
-            padding: 10px 14px;
-            margin: 15px 0;
-            color: #a8071a;
-            font-weight: 500;
-        }
-        .actions {
-            margin-top: 25px;
-            display: flex;
-            align-items: center;
-            gap: 15px;
-        }
-        .btn-delete {
-            background-color: #ff4d4f;
-            color: #ffffff;
-            border: none;
-            padding: 10px 20px;
-            font-size: 14px;
-            font-weight: bold;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-        .btn-delete:hover {
-            background-color: #cf1322;
-        }
-        .btn-cancel {
-            display: inline-block;
-            color: #595959;
-            text-decoration: none;
-            padding: 9px 18px;
-            border: 1px solid #d9d9d9;
-            border-radius: 4px;
-            background-color: #ffffff;
-            font-size: 14px;
-            transition: all 0.2s;
-        }
-        .btn-cancel:hover {
-            border-color: #40a9ff;
-            color: #40a9ff;
-        }
-    </style>
 </head>
 
 <body class="{{ theme }}">
 
-    <div class="confirm-box">
-        <h1>Delete Account</h1>
 
-        <p>Are you sure you want to delete your account (<strong>@{{ user.username }}</strong>)?</p>
+<div class="confirm-box">
 
-        <div class="warning-text">
-            ⚠️ <strong>Warning:</strong> This action is permanent and cannot be undone. All your profile data, messages, and connections will be permanently removed.
-        </div>
+    <h2>Delete Account</h2>
 
-        <div class="actions">
-            <form method="POST" action="{% url 'delete_account' %}">
-                {% csrf_token %}
-                <button type="submit" class="btn-delete">
-                    Yes, Delete My Account
-                </button>
-            </form>
+    <p>
+        Are you sure you want to delete
+        <strong>@{{ user.username }}</strong>?
+    </p>
 
-            <a href="{% url 'people' %}" class="btn-cancel">
-                Cancel
-            </a>
-        </div>
-    </div>
+    <p>
+        This action cannot be undone. Your account and profile data
+        will be permanently deleted.
+    </p>
 
+    <form method="POST" action="{% url 'delete_account' %}">
+        {% csrf_token %}
+
+        <button type="submit">Yes, Delete My Account</button>
+
+        <a href="{% url 'people' %}">Cancel</a>
+    </form>
+
+</div>
 </body>
 </html>
