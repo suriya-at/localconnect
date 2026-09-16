@@ -1,13 +1,5 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-)
-from drf_spectacular.views import (
-    SpectacularAPIView,
-    SpectacularSwaggerView,
-)
 
 from .views import (
     PeopleView,
@@ -32,8 +24,6 @@ from .views import (
     reject_follow_request,
     cancel_follow_request,
 )
-
-
 
 
 # =========================
@@ -135,16 +125,37 @@ urlpatterns = [
     path("api/conversations/", ConversationListAPI.as_view(), name="api_conversations"),
     path("api/messages/upload/", ChatMessageUploadAPI.as_view(), name="api_message_upload"),
     path("api/messages/<str:username>/", ChatMessageHistoryAPI.as_view(), name="api_messages"),
-    path("api/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
-    path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path(
-    "api/docs/",
-    SpectacularSwaggerView.as_view(url_name="schema"),
-    name="swagger-ui",
-),
 ]
 
+# Optional SimpleJWT authentication routes
+try:
+    from rest_framework_simplejwt.views import (
+        TokenObtainPairView,
+        TokenRefreshView,
+    )
+    urlpatterns += [
+        path("api/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+        path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    ]
+except ImportError:
+    pass
+
+# Optional Spectacular Swagger API routes
+try:
+    from drf_spectacular.views import (
+        SpectacularAPIView,
+        SpectacularSwaggerView,
+    )
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "api/docs/",
+            SpectacularSwaggerView.as_view(url_name="schema"),
+            name="swagger-ui",
+        ),
+    ]
+except ImportError:
+    pass
 
 # Add REST API URLs
 urlpatterns += router.urls
