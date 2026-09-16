@@ -37,9 +37,20 @@ if not isinstance(ALLOWED_HOSTS, (list, tuple)):
     ALLOWED_HOSTS = [s.strip() for s in str(ALLOWED_HOSTS).split(",") if s.strip()]
 
 # Application definition
-INSTALLED_APPS = [
-    'daphne',
-    'channels',
+INSTALLED_APPS = []
+
+# Optional ASGI / Channels apps (for WebSockets)
+try:
+    import daphne
+    import channels
+    INSTALLED_APPS += [
+        'daphne',
+        'channels',
+    ]
+except ImportError:
+    pass
+
+INSTALLED_APPS += [
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -84,13 +95,18 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'locaconnect.wsgi.application'
-ASGI_APPLICATION = 'locaconnect.asgi.application'
 
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels.layers.InMemoryChannelLayer"
+try:
+    import daphne
+    import channels
+    ASGI_APPLICATION = 'locaconnect.asgi.application'
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer"
+        }
     }
-}
+except ImportError:
+    pass
 
 # Database
 try:
