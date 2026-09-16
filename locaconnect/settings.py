@@ -59,15 +59,29 @@ INSTALLED_APPS += [
     'django.contrib.staticfiles',
     "rest_framework",
     'core',
-    "django_filters",
-    "drf_spectacular",
-    "corsheaders",
 ]
+
+try:
+    import django_filters
+    INSTALLED_APPS.append("django_filters")
+except ImportError:
+    pass
+
+try:
+    import drf_spectacular
+    INSTALLED_APPS.append("drf_spectacular")
+except ImportError:
+    pass
+
+try:
+    import corsheaders
+    INSTALLED_APPS.append("corsheaders")
+except ImportError:
+    pass
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -75,6 +89,9 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     "core.middleware.TimingMiddleware",
 ]
+
+if "corsheaders" in INSTALLED_APPS:
+    MIDDLEWARE.insert(2, "corsheaders.middleware.CorsMiddleware")
 
 ROOT_URLCONF = 'locaconnect.urls'
 
@@ -166,7 +183,6 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
@@ -175,14 +191,15 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS":
         "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 5,
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
-SPECTACULAR_SETTINGS = {
-    "TITLE": "LocaConnect API",
-    "DESCRIPTION": "API documentation for LocaConnect",
-    "VERSION": "1.0.0",
-}
+if "drf_spectacular" in INSTALLED_APPS:
+    REST_FRAMEWORK["DEFAULT_SCHEMA_CLASS"] = "drf_spectacular.openapi.AutoSchema"
+    SPECTACULAR_SETTINGS = {
+        "TITLE": "LocaConnect API",
+        "DESCRIPTION": "API documentation for LocaConnect",
+        "VERSION": "1.0.0",
+    }
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
