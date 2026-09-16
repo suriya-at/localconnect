@@ -12,23 +12,29 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 try:
     from decouple import config, Csv
 except ImportError:
+    def Csv():
+        return lambda v: [s.strip() for s in str(v).split(",") if s.strip()] if v else []
+
     def config(key, default=None, cast=None):
         val = os.environ.get(key, default)
+        if val is None:
+            val = default
         if val is None:
             return default
         if cast == bool:
             return str(val).lower() in ("true", "1", "yes")
+        if callable(cast):
+            return cast(val)
         return val
-
-    def Csv():
-        return lambda v: [s.strip() for s in str(v).split(",") if s.strip()] if v else []
 
 # Quick-start development settings - unsuitable for production
 SECRET_KEY = config("SECRET_KEY", default="django-insecure-gxkmzo#jp&22*nkzy+ap=!mv%mxk(&_h2(elpz2wkq%4$r=7tr")
 DEBUG = config("DEBUG", default=True, cast=bool)
 GOOGLE_MAPS_API_KEY = config("GOOGLE_MAPS_API_KEY", default="")
 
-ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost,*", cast=Csv())
+ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost,bruce12.pythonanywhere.com,*", cast=Csv())
+if not isinstance(ALLOWED_HOSTS, (list, tuple)):
+    ALLOWED_HOSTS = [s.strip() for s in str(ALLOWED_HOSTS).split(",") if s.strip()]
 
 # Application definition
 INSTALLED_APPS = [
