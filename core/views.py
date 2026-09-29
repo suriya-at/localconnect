@@ -277,6 +277,13 @@ def logout_view(request):
     return redirect("login")
 
 
+def home_view(request):
+    return render(request, "core/home.html", {
+        "user": request.user,
+        "theme": request.COOKIES.get("theme", "light")
+    })
+
+
 @login_required
 def send_follow_request(request, user_id):
     if request.method != "POST":
@@ -341,6 +348,31 @@ class PersonDetailView(LoginRequiredMixin, DetailView):
     model = Person
     template_name = "core/person_detail.html"
     context_object_name = "person"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        person = self.object
+        user = self.request.user
+        context["theme"] = self.request.COOKIES.get("theme", "light")
+        
+        if not person.user or person.user == user:
+            context["follow_status"] = "self"
+        else:
+            p_user = person.user
+            sent = FollowRequest.objects.filter(sender=user, receiver=p_user).first()
+            received = FollowRequest.objects.filter(sender=p_user, receiver=user).first()
+
+            if (sent and sent.status == FollowRequest.STATUS_ACCEPTED) or (received and received.status == FollowRequest.STATUS_ACCEPTED):
+                context["follow_status"] = "accepted"
+            elif sent and sent.status == FollowRequest.STATUS_PENDING:
+                context["follow_status"] = "sent_pending"
+            elif received and received.status == FollowRequest.STATUS_PENDING:
+                context["follow_status"] = "received_pending"
+                context["incoming_request_id"] = received.id
+            else:
+                context["follow_status"] = "none"
+
+        return context
     
     
 class PersonCreateView(LoginRequiredMixin, CreateView):
@@ -403,7 +435,7 @@ def set_theme(request):
 
     return response
 class PersonAPIView(APIView):
-    authentication_classes = [SessionAuthentication,IsOwner]
+    authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk=None):
@@ -516,10 +548,18 @@ class PersonAPIView(APIView):
         
 
 
-class PersonViewSet(ModelViewSet):
+from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 
+class PersonViewSet(ModelViewSet):
     serializer_class = PersonSerializer
     permission_classes = [IsAuthenticated, IsOwner]
+
+    def handle_exception(self, exc):
+        from rest_framework.exceptions import NotAuthenticated
+        response = super().handle_exception(exc)
+        if isinstance(exc, NotAuthenticated) and response is not None:
+            response.status_code = 401
+        return response
     filter_backends = [
     DjangoFilterBackend,
     SearchFilter,

@@ -1,38 +1,31 @@
+{% extends 'core/base.html' %}
 {% load static %}
 
-<!DOCTYPE html>
+{% block title %}Delete Account - LocaConnect{% endblock %}
 
-<html>
-<head>
-    <title>Delete Account - LocaConnect</title>
-    <link rel="stylesheet" href="{% static 'core/style.css' %}">
-</head>
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card" style="max-width: 480px; text-align: left;">
+        <div style="font-size: 36px; margin-bottom: 12px; text-align: center;">🚨</div>
+        <h2 style="font-size: 22px; font-weight: 800; color: var(--error); text-align: center; margin-bottom: 10px;">
+            Delete Account
+        </h2>
+        <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 16px; text-align: center;">
+            Are you sure you want to delete your account <strong>@{{ user.username }}</strong>?
+        </p>
+        <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 24px; text-align: center; background: var(--error-bg); padding: 10px; border-radius: var(--radius-sm); border: 1px solid rgba(239, 68, 68, 0.2);">
+            ⚠️ This action cannot be undone. Your account and profile data will be permanently deleted.
+        </p>
 
-<body class="{{ theme }}">
-
-
-<div class="confirm-box">
-
-    <h2>Delete Account</h2>
-
-    <p>
-        Are you sure you want to delete
-        <strong>@{{ user.username }}</strong>?
-    </p>
-
-    <p>
-        This action cannot be undone. Your account and profile data
-        will be permanently deleted.
-    </p>
-
-    <form method="POST" action="{% url 'delete_account' %}">
-        {% csrf_token %}
-
-        <button type="submit">Yes, Delete My Account</button>
-
-        <a href="{% url 'people' %}">Cancel</a>
-    </form>
-
+        <form method="POST" action="{% url 'delete_account' %}" style="display: flex; gap: 12px;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger" style="flex: 1; padding: 12px;">
+                Yes, Delete My Account
+            </button>
+            <a href="{% url 'people' %}" class="btn btn-secondary" style="flex: 1; padding: 12px; text-align: center;">
+                Cancel
+            </a>
+        </form>
+    </div>
 </div>
-</body>
-</html>
+{% endblock %}

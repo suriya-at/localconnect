@@ -1,23 +1,26 @@
-<h1>{{ person.name }}</h1>
-{% if person.profile_picture %}
-    <img
-        src="{{ person.profile_picture.url }}"
-        width="150"
-        alt="Profile picture"
-    >
-{% else %}
-    <p>No profile picture.</p>
-{% endif %}
-<p>Location: {{ person.location }}
-       Skills:
+{% extends 'core/base.html' %}
 
-    {% for skill in person.skills.all %}
-        {{ skill.name }}
-    {% empty %}
-        No skills added.
-    {% endfor %}
-</p>
+{% block title %}{{ person.name }} — LocaConnect{% endblock %}
 
-<a href="{% url 'people' %}">
-    Back to People
-</a>
+{% block content %}
+<section class="container page-section profile-shell">
+    <a class="btn btn-secondary btn-sm" style="margin-bottom:18px" href="{% url 'people' %}">← Back to people</a>
+    <article class="card profile-header">
+        {% if person.profile_picture %}<img src="{{ person.profile_picture.url }}" alt="{{ person.name }}" class="avatar-circle profile-avatar">{% else %}<span class="avatar-circle profile-avatar">{{ person.name|slice:':1'|upper }}</span>{% endif %}
+        <div class="profile-content">
+            <div class="profile-topline"><div><p class="eyebrow">Member profile</p><h1 class="page-title">{{ person.name }}</h1></div>{% if person.user %}<span class="profile-handle">@{{ person.user.username }}</span>{% endif %}</div>
+            <p class="person-location" style="margin-top:10px">📍 {{ person.location }}</p>
+            <div class="profile-actions action-row">
+                {% if person.user and person.user != user %}
+                    {% if follow_status == 'accepted' %}<span class="skill-tag" style="background:var(--success-bg);color:var(--success)">Connected</span><a href="{% url 'chat_user' person.user.username %}" class="btn btn-primary">Message</a>
+                    {% elif follow_status == 'sent_pending' %}<span class="skill-tag" style="background:var(--warning-bg);color:var(--warning)">Request pending</span><form method="post" action="{% url 'cancel_follow_request' person.user.id %}">{% csrf_token %}<button class="btn btn-secondary">Cancel request</button></form>
+                    {% elif follow_status == 'received_pending' %}<form method="post" action="{% url 'accept_follow_request' incoming_request_id %}">{% csrf_token %}<button class="btn btn-success">Accept request</button></form><form method="post" action="{% url 'reject_follow_request' incoming_request_id %}">{% csrf_token %}<button class="btn btn-danger">Reject</button></form>
+                    {% else %}<form method="post" action="{% url 'send_follow_request' person.user.id %}">{% csrf_token %}<button class="btn btn-primary">Follow</button></form>{% endif %}
+                {% elif person.user == user %}<a href="{% url 'edit_person_cbv' person.id %}" class="btn btn-primary">Edit profile</a>{% endif %}
+            </div>
+            <div class="profile-skills"><p class="detail-label">Skills &amp; interests</p><div class="tag-list">{% for skill in person.skills.all %}<span class="skill-tag">{{ skill.name }}</span>{% empty %}<span class="muted">No skills listed yet.</span>{% endfor %}</div></div>
+        </div>
+    </article>
+    {% if person.profile %}<article class="card details-card"><h2>About &amp; background</h2>{% if person.profile.bio %}<div style="margin-bottom:20px"><p class="detail-label">Bio</p><p class="muted">{{ person.profile.bio }}</p></div>{% endif %}{% if person.profile.education %}<div><p class="detail-label">Education</p><p class="muted">🎓 {{ person.profile.education }}</p></div>{% endif %}</article>{% endif %}
+</section>
+{% endblock %}

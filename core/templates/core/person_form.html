@@ -1,214 +1,18 @@
+{% extends 'core/base.html' %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if form.instance.pk %}Edit Profile{% else %}Create Profile{% endif %} - LocaConnect</title>
-    <link rel="stylesheet" href="{% static 'core/style.css' %}">
-    <style>
-        .form-container {
-            max-width: 600px;
-            margin: 40px auto;
-            padding: 30px;
-            background: #ffffff;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        }
 
-        .form-container h1 {
-            margin-top: 0;
-            color: #1a1a1a;
-            font-size: 24px;
-            margin-bottom: 24px;
-            border-bottom: 2px solid #f0f0f0;
-            padding-bottom: 12px;
-        }
+{% block title %}{% if form.instance.pk %}Edit Profile{% else %}Create Profile{% endif %} - LocaConnect{% endblock %}
 
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        .form-group label {
-            display: block;
-            font-weight: 600;
-            margin-bottom: 8px;
-            color: #333;
-        }
-
-        .form-control {
-            width: 100%;
-            padding: 10px 14px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            font-size: 14px;
-            box-sizing: border-box;
-            transition: border-color 0.2s;
-        }
-
-        .form-control:focus {
-            border-color: #1890ff;
-            outline: none;
-            box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-        }
-
-        .location-input-group {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-
-        .btn-select-location {
-            background-color: #1890ff;
-            color: white;
-            border: none;
-            padding: 10px 16px;
-            border-radius: 6px;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: background-color 0.2s;
-        }
-
-        .btn-select-location:hover {
-            background-color: #40a9ff;
-        }
-
-        .btn-submit {
-            background-color: #52c41a;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            font-size: 16px;
-            font-weight: 600;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-
-        .btn-submit:hover {
-            background-color: #73d13d;
-        }
-
-        .btn-cancel-link {
-            margin-left: 15px;
-            color: #666;
-            text-decoration: none;
-        }
-
-        /* Modal Styles */
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background-color: rgba(0, 0, 0, 0.6);
-            z-index: 10000;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .modal-content {
-            background: white;
-            width: 90%;
-            max-width: 700px;
-            border-radius: 12px;
-            padding: 24px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.25);
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            max-height: 90vh;
-        }
-
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .modal-header h3 {
-            margin: 0;
-            font-size: 20px;
-        }
-
-        .close-btn {
-            background: none;
-            border: none;
-            font-size: 24px;
-            cursor: pointer;
-            color: #888;
-        }
-
-        #pac-input {
-            width: 100%;
-            padding: 10px 14px;
-            border: 1px solid #bbb;
-            border-radius: 6px;
-            font-size: 14px;
-            box-sizing: border-box;
-        }
-
-        #map {
-            width: 100%;
-            height: 350px;
-            border-radius: 8px;
-            border: 1px solid #ddd;
-        }
-
-        .selected-place-info {
-            background: #e6f7ff;
-            border: 1px solid #91d5ff;
-            padding: 10px 14px;
-            border-radius: 6px;
-            font-size: 14px;
-            color: #0050b3;
-        }
-
-        .modal-footer {
-            display: flex;
-            justify-content: flex-end;
-            gap: 12px;
-        }
-
-        .btn-modal-confirm {
-            background-color: #52c41a;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 6px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .btn-modal-cancel {
-            background-color: #f5f5f5;
-            color: #333;
-            border: 1px solid #ccc;
-            padding: 10px 20px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        .api-warning {
-            background-color: #fffbe6;
-            border: 1px solid #ffe58f;
-            padding: 10px 14px;
-            border-radius: 6px;
-            margin-bottom: 15px;
-            font-size: 13px;
-            color: #873800;
-        }
-    </style>
-</head>
-<body class="{{ theme|default:'light' }}">
-
-    <div class="form-container">
-        <h1>{% if form.instance.pk %}Edit Profile{% else %}Add Profile{% endif %}</h1>
+{% block content %}
+<div class="container" style="padding: 40px 20px 60px; max-width: 680px;">
+    <div class="card" style="padding: 36px;">
+        <h1 style="font-size: 24px; font-weight: 800; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 14px;">
+            {% if form.instance.pk %}✏️ Edit Profile{% else %}✨ Create Profile{% endif %}
+        </h1>
 
         {% if not google_maps_api_key %}
-            <div class="api-warning">
-                ℹ️ <strong>Note:</strong> Google Maps API key is not configured in <code>.env</code>. You can enter your location manually in the field below.
+            <div class="toast toast-info" style="position: static; margin-bottom: 20px; width: 100%; pointer-events: auto;">
+                <span>ℹ️ Note: Google Maps API key is not configured in <code>.env</code>. You can type your location manually in the location field.</span>
             </div>
         {% endif %}
 
@@ -216,106 +20,117 @@
             {% csrf_token %}
 
             {% if form.errors %}
-                <div style="color: #ff4d4f; margin-bottom: 15px;">
-                    {% for field in form %}
-                        {% for error in field.errors %}
-                            <p><strong>{{ field.label }}:</strong> {{ error }}</p>
+                <div class="toast toast-error" style="position: static; margin-bottom: 20px; width: 100%; pointer-events: auto; text-align: left;">
+                    <div>
+                        {% for field in form %}
+                            {% for error in field.errors %}
+                                <p><strong>{{ field.label }}:</strong> {{ error }}</p>
+                            {% endfor %}
                         {% endfor %}
-                    {% endfor %}
-                    {% for error in form.non_field_errors %}
-                        <p>{{ error }}</p>
-                    {% endfor %}
+                        {% for error in form.non_field_errors %}
+                            <p>{{ error }}</p>
+                        {% endfor %}
+                    </div>
                 </div>
             {% endif %}
 
             <div class="form-group">
-                <label for="id_name">Full Name</label>
+                <label class="form-label" for="id_name">Full Name</label>
                 {{ form.name }}
             </div>
 
             <div class="form-group">
-                <label for="id_location">Location</label>
-                <div class="location-input-group">
+                <label class="form-label" for="id_location">Location</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
                     {{ form.location }}
-                    <button type="button" class="btn-select-location" id="openMapBtn">
+                    <button type="button" class="btn btn-secondary" id="openMapBtn" style="white-space: nowrap;">
                         📍 Select Location
                     </button>
                 </div>
-                <small style="color: #666; display: block; margin-top: 6px;">
-                    ✍️ You can type your location manually above, or click <strong>📍 Select Location</strong> to pick from Google Maps.
+                <small style="color: var(--text-muted); display: block; margin-top: 6px;">
+                    Type location manually or click <strong>📍 Select Location</strong> to pick on the map.
                 </small>
             </div>
 
             <div class="form-group">
-                <label for="id_skills">Skills</label>
+                <label class="form-label" for="id_skills">Skills &amp; Interests</label>
                 {{ form.skills }}
+                <small style="color: var(--text-muted); display: block; margin-top: 6px;">
+                    Hold Ctrl (or Cmd) to select multiple skills.
+                </small>
             </div>
 
             <div class="form-group">
-                <label for="id_profile_picture">Profile Picture</label>
+                <label class="form-label" for="id_profile_picture">Profile Picture</label>
                 {{ form.profile_picture }}
             </div>
 
-            <div style="margin-top: 30px;">
-                <button type="submit" class="btn-submit">
-                    Save Profile
+            <div style="margin-top: 30px; display: flex; align-items: center; gap: 14px;">
+                <button type="submit" class="btn btn-primary" style="padding: 12px 28px;">
+                    💾 Save Profile
                 </button>
-                <a href="{% url 'people' %}" class="btn-cancel-link">Cancel</a>
+                <a href="{% url 'people' %}" class="btn btn-secondary">
+                    Cancel
+                </a>
             </div>
         </form>
     </div>
+</div>
 
-    <!-- Google Maps Modal -->
-    <div class="modal-overlay" id="mapModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>Select Location on Map</h3>
-                <button type="button" class="close-btn" id="closeMapModal">&times;</button>
-            </div>
+<!-- Google Maps Location Selector Modal -->
+<div class="modal-overlay" id="mapModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.7); z-index: 10000; justify-content: center; align-items: center;">
+    <div class="modal-content" style="background: var(--bg-card); width: 90%; max-width: 700px; border-radius: var(--radius-md); padding: 24px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 16px; border: 1px solid var(--border-color);">
+        <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0; font-size: 18px; font-weight: 700;">Select Location on Map</h3>
+            <button type="button" class="toast-close" id="closeMapModal">&times;</button>
+        </div>
 
-            <input id="pac-input" type="text" placeholder="Search for cities, places, or addresses...">
+        <input id="pac-input" type="text" class="form-control" placeholder="Search for cities, places, or addresses...">
 
-            <div id="map"></div>
+        <div id="map" style="width: 100%; height: 350px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);"></div>
 
-            <div class="selected-place-info" id="selectedPlaceInfo">
-                <strong>Selected Location:</strong> <span id="selectedAddressText">None selected yet. Search or click on the map.</span>
-            </div>
+        <div class="selected-place-info" id="selectedPlaceInfo" style="padding: 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 14px;">
+            <strong>Selected Location:</strong> <span id="selectedAddressText">None selected yet. Search or click on the map.</span>
+        </div>
 
-            <div class="modal-footer">
-                <button type="button" class="btn-modal-cancel" id="cancelMapSelection">Cancel</button>
-                <button type="button" class="btn-modal-confirm" id="confirmMapSelection">Confirm Location</button>
-            </div>
+        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" class="btn btn-secondary" id="cancelMapSelection">Cancel</button>
+            <button type="button" class="btn btn-primary" id="confirmMapSelection">Confirm Location</button>
         </div>
     </div>
+</div>
+{% endblock %}
 
-    <script>
-        // Global variables for Google Maps
-        let map = null;
-        let marker = null;
-        let autocomplete = null;
-        let geocoder = null;
-        let selectedFormattedAddress = "";
+{% block extra_js %}
+<script>
+    // Global variables for Google Maps
+    let map = null;
+    let marker = null;
+    let autocomplete = null;
+    let geocoder = null;
+    let selectedFormattedAddress = "";
 
-        const hasApiKey = "{{ google_maps_api_key }}" !== "";
-        const locationInput = document.getElementById("id_location");
-        const modal = document.getElementById("mapModal");
-        const openMapBtn = document.getElementById("openMapBtn");
-        const closeMapBtn = document.getElementById("closeMapModal");
-        const cancelMapBtn = document.getElementById("cancelMapSelection");
-        const confirmMapBtn = document.getElementById("confirmMapSelection");
-        const selectedAddressText = document.getElementById("selectedAddressText");
+    const hasApiKey = "{{ google_maps_api_key }}" !== "";
+    const locationInput = document.getElementById("id_location");
+    const modal = document.getElementById("mapModal");
+    const openMapBtn = document.getElementById("openMapBtn");
+    const closeMapBtn = document.getElementById("closeMapModal");
+    const cancelMapBtn = document.getElementById("cancelMapSelection");
+    const confirmMapBtn = document.getElementById("confirmMapSelection");
+    const selectedAddressText = document.getElementById("selectedAddressText");
 
-        // If location is pre-populated, store it
-        if (locationInput.value) {
-            selectedFormattedAddress = locationInput.value;
-        }
+    if (locationInput && locationInput.value) {
+        selectedFormattedAddress = locationInput.value;
+    }
 
-        // Open Modal Handler
+    if (openMapBtn) {
         openMapBtn.addEventListener("click", function() {
             if (!hasApiKey) {
                 alert("Google Maps API Key is not set in .env. You can type your location directly in the input box.");
-                locationInput.removeAttribute("readonly");
-                locationInput.focus();
+                if (locationInput) {
+                    locationInput.removeAttribute("readonly");
+                    locationInput.focus();
+                }
                 return;
             }
             modal.style.display = "flex";
@@ -326,99 +141,96 @@
                 }
             }
         });
+    }
 
-        function closeModal() {
-            modal.style.display = "none";
-        }
+    function closeModal() {
+        if (modal) modal.style.display = "none";
+    }
 
-        closeMapBtn.addEventListener("click", closeModal);
-        cancelMapBtn.addEventListener("click", closeModal);
+    if (closeMapBtn) closeMapBtn.addEventListener("click", closeModal);
+    if (cancelMapBtn) cancelMapBtn.addEventListener("click", closeModal);
 
+    if (confirmMapBtn) {
         confirmMapBtn.addEventListener("click", function() {
-            if (selectedFormattedAddress) {
+            if (selectedFormattedAddress && locationInput) {
                 locationInput.value = selectedFormattedAddress;
             }
             closeModal();
         });
+    }
 
-        // Initialize Google Maps Callback
-        function initGoogleMaps() {
-            const defaultLocation = { lat: 20.5937, lng: 78.9629 }; // India default center
+    function initGoogleMaps() {
+        const defaultLocation = { lat: 20.5937, lng: 78.9629 };
 
-            map = new google.maps.Map(document.getElementById("map"), {
-                center: defaultLocation,
-                zoom: 5,
-                mapTypeControl: false,
-                streetViewControl: false
-            });
+        map = new google.maps.Map(document.getElementById("map"), {
+            center: defaultLocation,
+            zoom: 5,
+            mapTypeControl: false,
+            streetViewControl: false
+        });
 
-            geocoder = new google.maps.Geocoder();
+        geocoder = new google.maps.Geocoder();
 
-            marker = new google.maps.Marker({
-                map: map,
-                draggable: true,
-                position: defaultLocation,
-                visible: false
-            });
+        marker = new google.maps.Marker({
+            map: map,
+            draggable: true,
+            position: defaultLocation,
+            visible: false
+        });
 
-            // Autocomplete setup
-            const input = document.getElementById("pac-input");
-            autocomplete = new google.maps.places.Autocomplete(input);
-            autocomplete.bindTo("bounds", map);
+        const input = document.getElementById("pac-input");
+        autocomplete = new google.maps.places.Autocomplete(input);
+        autocomplete.bindTo("bounds", map);
 
-            autocomplete.addListener("place_changed", function() {
-                const place = autocomplete.getPlace();
-                if (!place.geometry || !place.geometry.location) {
-                    return;
-                }
+        autocomplete.addListener("place_changed", function() {
+            const place = autocomplete.getPlace();
+            if (!place.geometry || !place.geometry.location) {
+                return;
+            }
 
-                if (place.geometry.viewport) {
-                    map.fitBounds(place.geometry.viewport);
+            if (place.geometry.viewport) {
+                map.fitBounds(place.geometry.viewport);
+            } else {
+                map.setCenter(place.geometry.location);
+                map.setZoom(15);
+            }
+
+            marker.setPosition(place.geometry.location);
+            marker.setVisible(true);
+
+            selectedFormattedAddress = place.formatted_address || place.name;
+            selectedAddressText.textContent = selectedFormattedAddress;
+        });
+
+        map.addListener("click", function(event) {
+            const latLng = event.latLng;
+            marker.setPosition(latLng);
+            marker.setVisible(true);
+
+            geocoder.geocode({ location: latLng }, function(results, status) {
+                if (status === "OK" && results[0]) {
+                    selectedFormattedAddress = results[0].formatted_address;
+                    selectedAddressText.textContent = selectedFormattedAddress;
                 } else {
-                    map.setCenter(place.geometry.location);
-                    map.setZoom(15);
+                    selectedFormattedAddress = `Lat: ${latLng.lat().toFixed(4)}, Lng: ${latLng.lng().toFixed(4)}`;
+                    selectedAddressText.textContent = selectedFormattedAddress;
                 }
-
-                marker.setPosition(place.geometry.location);
-                marker.setVisible(true);
-
-                selectedFormattedAddress = place.formatted_address || place.name;
-                selectedAddressText.textContent = selectedFormattedAddress;
             });
+        });
 
-            // Map click listener
-            map.addListener("click", function(event) {
-                const latLng = event.latLng;
-                marker.setPosition(latLng);
-                marker.setVisible(true);
-
-                geocoder.geocode({ location: latLng }, function(results, status) {
-                    if (status === "OK" && results[0]) {
-                        selectedFormattedAddress = results[0].formatted_address;
-                        selectedAddressText.textContent = selectedFormattedAddress;
-                    } else {
-                        selectedFormattedAddress = `Lat: ${latLng.lat().toFixed(4)}, Lng: ${latLng.lng().toFixed(4)}`;
-                        selectedAddressText.textContent = selectedFormattedAddress;
-                    }
-                });
+        marker.addListener("dragend", function(event) {
+            const latLng = event.latLng;
+            geocoder.geocode({ location: latLng }, function(results, status) {
+                if (status === "OK" && results[0]) {
+                    selectedFormattedAddress = results[0].formatted_address;
+                    selectedAddressText.textContent = selectedFormattedAddress;
+                }
             });
+        });
+    }
+</script>
 
-            // Marker drag listener
-            marker.addListener("dragend", function(event) {
-                const latLng = event.latLng;
-                geocoder.geocode({ location: latLng }, function(results, status) {
-                    if (status === "OK" && results[0]) {
-                        selectedFormattedAddress = results[0].formatted_address;
-                        selectedAddressText.textContent = selectedFormattedAddress;
-                    }
-                });
-            });
-        }
-    </script>
-
-    {% if google_maps_api_key %}
-        <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=initGoogleMaps" async defer></script>
-    {% endif %}
-
-</body>
-</html>
+{% if google_maps_api_key %}
+    <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=initGoogleMaps" async defer></script>
+{% endif %}
+{% endblock %}

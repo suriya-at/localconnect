@@ -1,41 +1,86 @@
-<!DOCTYPE html>
-<html>
+{% extends 'core/base.html' %}
+{% load static %}
 
-<head>
-    <title>Login - LocalConnect</title>
-</head>
+{% block title %}Log In - LocaConnect{% endblock %}
 
-<body>
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="brand-icon" style="margin: 0 auto 12px; width: 46px; height: 46px; font-size: 20px;">LC</div>
+            <h1 class="auth-title">Welcome Back</h1>
+            <p class="auth-subtitle">Log in to your LocaConnect account</p>
+        </div>
 
-<h1>Login to LocalConnect</h1>
+        {% if error %}
+            <div class="toast toast-error" style="position: static; margin-bottom: 20px; width: 100%; pointer-events: auto; text-align: left;">
+                <span>⚠️ {{ error }}</span>
+            </div>
+        {% endif %}
 
-{% if error %}
-    <p>{{ error }}</p>
-{% endif %}
+        <form method="POST" id="loginForm">
+            {% csrf_token %}
 
-<form method="POST">
+            <div class="form-group">
+                <label class="form-label" for="username">Username</label>
+                <input type="text" 
+                       name="username" 
+                       id="username" 
+                       class="form-control" 
+                       placeholder="Enter your username" 
+                       required 
+                       autofocus>
+            </div>
 
-    {% csrf_token %}
+            <div class="form-group">
+                <label class="form-label" for="password">Password</label>
+                <div class="input-wrapper">
+                    <input type="password" 
+                           name="password" 
+                           id="password" 
+                           class="form-control" 
+                           placeholder="Enter your password" 
+                           required>
+                    <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('password', this)">
+                        👁️
+                    </button>
+                </div>
+            </div>
 
-    <label>Username:</label>
-    <input type="text" name="username">
+            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px; margin-top: 10px;" id="loginSubmitBtn">
+                🔑 Log In
+            </button>
+        </form>
 
-    <br><br>
+        <p style="margin-top: 24px; font-size: 14px; color: var(--text-secondary);">
+            Don't have an account? 
+            <a href="{% url 'register' %}" style="font-weight: 600;">Register now</a>
+        </p>
+    </div>
+</div>
+{% endblock %}
 
-    <label>Password:</label>
-    <input type="password" name="password">
+{% block extra_js %}
+<script>
+    function togglePasswordVisibility(inputId, btn) {
+        const input = document.getElementById(inputId);
+        if (input.type === 'password') {
+            input.type = 'text';
+            btn.textContent = '🔒';
+        } else {
+            input.type = 'password';
+            btn.textContent = '👁️';
+        }
+    }
 
-    <br><br>
-
-    <button type="submit">Login</button>
-
-</form>
-
-<p>Don't have an account?</p>
-
-<a href="{% url 'register' %}">
-    Register
-</a>
-
-</body>
-</html>
+    const loginForm = document.getElementById('loginForm');
+    const submitBtn = document.getElementById('loginSubmitBtn');
+    if (loginForm && submitBtn) {
+        loginForm.addEventListener('submit', function() {
+            submitBtn.disabled = true;
+            submitBtn.style.opacity = '0.7';
+            submitBtn.textContent = 'Logging in...';
+        });
+    }
+</script>
+{% endblock %}

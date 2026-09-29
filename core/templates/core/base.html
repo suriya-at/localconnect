@@ -1,0 +1,145 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LocaConnect - Connect & Learn Nearby{% endblock %}</title>
+    <meta name="description" content="LocaConnect is a local social-learning platform connecting passionate learners, mentors, and peers nearby.">
+    
+    <!-- Design System CSS -->
+    <link rel="stylesheet" href="{% static 'core/style.css' %}">
+    <link rel="stylesheet" href="{% static 'core/responsive.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="{% if request.COOKIES.theme == 'dark' or theme == 'dark' %}dark{% else %}light{% endif %}">
+
+    <div class="page-wrapper">
+        <!-- Navigation Bar -->
+        <nav class="navbar">
+            <div class="container navbar-inner">
+                <a href="{% if user.is_authenticated %}{% url 'people' %}{% else %}{% url 'home' %}{% endif %}" class="brand-logo">
+                    <div class="brand-icon">LC</div>
+                    <span>LocaConnect</span>
+                </a>
+
+                <button class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Toggle navigation">
+                    ☰
+                </button>
+
+                <ul class="nav-menu" id="navMenu">
+                    {% if user.is_authenticated %}
+                        <li>
+                            <a href="{% url 'people' %}" class="nav-link {% if request.resolver_match.url_name == 'people' %}active{% endif %}">
+                                🔍 People
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{% url 'people' %}#follow-requests" class="nav-link">
+                                📩 Requests
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{% url 'chat' %}" class="nav-link {% if 'chat' in request.resolver_match.url_name %}active{% endif %}">
+                                💬 Messages
+                            </a>
+                        </li>
+                        {% if user.person %}
+                            <li>
+                                <a href="{% url 'person_detail' user.person.pk %}" class="nav-link {% if request.resolver_match.url_name == 'person_detail' and request.resolver_match.kwargs.pk == user.person.pk %}active{% endif %}">
+                                    👤 Profile
+                                </a>
+                            </li>
+                        {% else %}
+                            <li>
+                                <a href="{% url 'person_form' %}" class="nav-link">
+                                    👤 Create Profile
+                                </a>
+                            </li>
+                        {% endif %}
+                        <li>
+                            <a href="{% url 'logout' %}" class="nav-link">
+                                🚪 Logout (@{{ user.username }})
+                            </a>
+                        </li>
+                    {% else %}
+                        <li>
+                            <a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+                                🏠 Home
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{% url 'login' %}" class="nav-link {% if request.resolver_match.url_name == 'login' %}active{% endif %}">
+                                🔑 Login
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{% url 'register' %}" class="btn btn-primary btn-sm" style="margin-left: 6px;">
+                                ✨ Get Started
+                            </a>
+                        </li>
+                    {% endif %}
+                    
+                    <li>
+                        <a href="{% url 'set_theme' %}?theme={% if request.COOKIES.theme == 'dark' or theme == 'dark' %}light{% else %}dark{% endif %}" class="theme-toggle-btn" title="Toggle Theme">
+                            {% if request.COOKIES.theme == 'dark' or theme == 'dark' %}☀️{% else %}🌙{% endif %}
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <!-- Django Notification Toast Banner -->
+        {% if messages %}
+            <div class="toast-container" id="toastContainer">
+                {% for message in messages %}
+                    <div class="toast toast-{{ message.tags|default:'info' }}">
+                        <span>{{ message }}</span>
+                        <button class="toast-close" onclick="dismissToast(this.parentElement)">&times;</button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Main Body Content -->
+        <main class="site-main">
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="container">
+                <p>&copy; {% now "Y" %} LocaConnect &bull; Connect &amp; Learn with people nearby.</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Base Scripts -->
+    <script>
+        // Mobile navigation toggle
+        const toggleBtn = document.getElementById('mobileNavToggle');
+        const navMenu = document.getElementById('navMenu');
+        if (toggleBtn && navMenu) {
+            toggleBtn.addEventListener('click', () => {
+                navMenu.classList.toggle('is-open');
+            });
+        }
+
+        // Auto dismiss toast notifications after 4.5 seconds
+        function dismissToast(element) {
+            if (!element) return;
+            element.classList.add('toast-dismissing');
+            setTimeout(() => {
+                if (element.parentNode) element.parentNode.removeChild(element);
+            }, 300);
+        }
+
+        document.querySelectorAll('.toast').forEach(toast => {
+            setTimeout(() => {
+                dismissToast(toast);
+            }, 4500);
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,18 +1,38 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>LocaConnect</title>
-</head>
+{% extends 'core/base.html' %}
 
-<body>
+{% block title %}LocaConnect — Learn together, nearby{% endblock %}
 
-    <h1>Welcome, {{ name }}!</h1>
+{% block content %}
+<section class="hero">
+    <div class="container">
+        <span class="skill-tag">A local social-learning space</span>
+        <h1 class="hero-title">Find your next learning partner <span class="hero-accent">nearby.</span></h1>
+        <p class="hero-subtitle">LocaConnect helps curious people discover local peers, build trusted connections, and learn side by side.</p>
+        <div class="hero-actions">
+            {% if user.is_authenticated %}
+                <a href="{% url 'people' %}" class="btn btn-primary btn-lg">Explore people</a>
+                <a href="{% url 'chat' %}" class="btn btn-secondary btn-lg">Open messages</a>
+            {% else %}
+                <a href="{% url 'register' %}" class="btn btn-primary btn-lg">Get started</a>
+                <a href="{% url 'login' %}" class="btn btn-secondary btn-lg">Log in</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
 
-    <p>Your area: {{ area }}</p>
-
-    <p>Your main skill: {{ skill }}</p>
-
-    <p>Connect with people around you and learn together.</p>
-
-</body>
-</html>
+<section class="container page-section" aria-labelledby="features-title">
+    <div class="page-heading" style="justify-content:center;text-align:center;">
+        <div>
+            <p class="eyebrow">Made for momentum</p>
+            <h2 class="page-title" id="features-title">Learn more, together</h2>
+            <p class="page-lead">Everything you need to turn a local introduction into a useful learning connection.</p>
+        </div>
+    </div>
+    <div class="feature-grid">
+        <article class="card card-hover feature-card"><div class="feature-icon">⌕</div><h3>Find people</h3><p>Discover learners, mentors, and collaborators by location and skills.</p></article>
+        <article class="card card-hover feature-card"><div class="feature-icon">◎</div><h3>Follow users</h3><p>Build trusted connections through the existing request and approval flow.</p></article>
+        <article class="card card-hover feature-card"><div class="feature-icon">◌</div><h3>Chat in real time</h3><p>Keep conversations moving with secure, live messaging for accepted connections.</p></article>
+        <article class="card card-hover feature-card"><div class="feature-icon">✦</div><h3>Learn together</h3><p>Share interests, exchange ideas, and make progress with your local community.</p></article>
+    </div>
+</section>
+{% endblock %}

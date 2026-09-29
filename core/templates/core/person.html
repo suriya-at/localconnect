@@ -1,174 +1,25 @@
+{% extends 'core/base.html' %}
 
-{% load static %}
+{% block title %}Discover people — LocaConnect{% endblock %}
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>People - LocaConnect</title>
-    <link rel="stylesheet" href="{% static 'core/style.css' %}">
-</head>
-
-<body class="{{ theme }}">
-
-    <h1>People</h1>
-    <p>Welcome, {{ user.username }}!</p>
-
-    <!-- Navigation -->
-    <p>
-        <a href="{% url 'logout' %}">Logout</a> |
-        <a href="{% url 'set_theme' %}?theme=light">Light</a> |
-        <a href="{% url 'set_theme' %}?theme=dark">Dark</a>
-    </p>
-
-    <!-- Messages -->
-    {% for message in messages %}
-        <p>{{ message }}</p>
-    {% endfor %}
-
-    <!-- Follow Requests -->
-    {% if pending_incoming_requests %}
-        <h3>Follow Requests</h3>
-
-        {% for req in pending_incoming_requests %}
-            <p>
-                <strong>@{{ req.sender.username }}</strong>
-                wants to follow you.
-
-                <form method="POST"
-                      action="{% url 'accept_follow_request' req.id %}"
-                      style="display:inline;">
-                    {% csrf_token %}
-                    <button type="submit">Accept</button>
-                </form>
-
-                <form method="POST"
-                      action="{% url 'reject_follow_request' req.id %}"
-                      style="display:inline;">
-                    {% csrf_token %}
-                    <button type="submit">Reject</button>
-                </form>
-            </p>
-        {% endfor %}
-    {% endif %}
-
-    <!-- Search -->
-    <form method="GET">
-        <input
-            type="text"
-            name="location"
-            placeholder="Location"
-            value="{{ location|default:'' }}"
-        >
-
-        <input
-            type="text"
-            name="skill"
-            placeholder="Skill"
-            value="{{ skill|default:'' }}"
-        >
-
-        <button type="submit">Search</button>
-    </form>
-
-    <hr>
-
-    <!-- People -->
-    {% for person in persons %}
-
-        <div class="person">
-            <strong>{{ person.name }}</strong>
-            <span> · {{ person.location }}</span>
-
-            <a href="{% url 'person_detail' person.pk %}">
-                Profile
-            </a>
-
-            {% if person.user and person.user != user %}
-
-                {% if person.follow_status == 'accepted' %}
-
-                    <span>Following ✓</span>
-
-                    <a href="{% url 'chat_user' person.user.username %}">
-                        Message
-                    </a>
-
-                {% elif person.follow_status == 'sent_pending' %}
-
-                    <span>Requested</span>
-
-                    <form method="POST"
-                          action="{% url 'cancel_follow_request' person.user.id %}"
-                          style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit">Cancel</button>
-                    </form>
-
-                {% elif person.follow_status == 'received_pending' %}
-
-                    <span>Wants to follow you</span>
-
-                    <form method="POST"
-                          action="{% url 'accept_follow_request' person.incoming_request_id %}"
-                          style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit">Accept</button>
-                    </form>
-
-                {% else %}
-
-                    <form method="POST"
-                          action="{% url 'send_follow_request' person.user.id %}"
-                          style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit">Follow</button>
-                    </form>
-
-                {% endif %}
-
-            {% endif %}
-
-            {% if person.user == user %}
-                <a href="{% url 'edit_person_cbv' person.id %}">Edit</a>
-                <a href="{% url 'delete_person' person.pk %}">Delete</a>
-            {% endif %}
-
-        </div>
-
-    {% empty %}
-
-        <p>No people found.</p>
-
-    {% endfor %}
-
-    <!-- Pagination -->
-    {% if is_paginated %}
-        <div class="pagination">
-
-            {% if page_obj.has_previous %}
-                <a href="?location={{ location|urlencode }}&skill={{ skill|urlencode }}&page={{ page_obj.previous_page_number }}">
-                    Previous
-                </a>
-            {% endif %}
-
-            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-
-            {% if page_obj.has_next %}
-                <a href="?location={{ location|urlencode }}&skill={{ skill|urlencode }}&page={{ page_obj.next_page_number }}">
-                    Next
-                </a>
-            {% endif %}
-
-        </div>
-    {% endif %}
-
-    <hr>
-
-    <!-- Delete Account -->
-    <p style="margin-top: 20px;">
-        <a href="{% url 'delete_account' %}" style="color: #ff4d4f; font-weight: bold; text-decoration: none;">Delete Account</a>
-    </p>
-
-</body>
-</html>
-
+{% block content %}
+<section class="container page-section">
+    <header class="page-heading">
+        <div><p class="eyebrow">Community</p><h1 class="page-title">Discover people nearby</h1><p class="page-lead">Find local learners, mentors, and peers with shared interests.</p></div>
+        {% if user.is_authenticated and not user.person %}<a href="{% url 'person_form' %}" class="btn btn-primary">Create your profile</a>{% endif %}
+    </header>
+    <section class="card request-panel" id="follow-requests" aria-labelledby="requests-title">
+        <h2 id="requests-title">Follow requests{% if pending_incoming_requests %} <span class="badge-count">{{ pending_incoming_requests|length }}</span>{% endif %}</h2>
+        {% if pending_incoming_requests %}<div class="request-list">{% for req in pending_incoming_requests %}
+            <article class="request-item"><div class="request-person">{% if req.sender.person.profile_picture %}<img class="avatar-circle request-avatar" src="{{ req.sender.person.profile_picture.url }}" alt="">{% else %}<span class="avatar-circle request-avatar">{{ req.sender.username|slice:':1'|upper }}</span>{% endif %}<div><strong>{% if req.sender.person %}{{ req.sender.person.name }}{% else %}@{{ req.sender.username }}{% endif %}</strong><p class="muted">@{{ req.sender.username }} wants to connect</p></div></div><div class="action-row"><form method="post" action="{% url 'accept_follow_request' req.id %}">{% csrf_token %}<button class="btn btn-success btn-sm">Accept</button></form><form method="post" action="{% url 'reject_follow_request' req.id %}">{% csrf_token %}<button class="btn btn-danger btn-sm">Reject</button></form></div></article>
+        {% endfor %}</div>{% else %}<p class="muted" style="margin-top:8px;">No incoming requests right now. New requests will appear here.</p>{% endif %}
+    </section>
+    <section class="card filter-card" aria-label="Search people"><form class="filter-form" method="get" action="{% url 'people' %}"><input name="location" class="form-control" value="{{ location|default:'' }}" placeholder="Location (e.g. Chennai)"><input name="skill" class="form-control" value="{{ skill|default:'' }}" placeholder="Skills (e.g. Python, React)"><button class="btn btn-primary" type="submit">Search</button>{% if location or skill %}<a class="btn btn-secondary" href="{% url 'people' %}">Clear</a>{% endif %}</form></section>
+    <div class="people-grid">
+        {% for person in persons %}
+            <article class="card card-hover person-card"><div class="person-summary">{% if person.profile_picture %}<img src="{{ person.profile_picture.url }}" alt="{{ person.name }}" class="avatar-circle person-avatar">{% else %}<span class="avatar-circle person-avatar">{{ person.name|slice:':1'|upper }}</span>{% endif %}<div style="min-width:0"><a class="person-name" href="{% url 'person_detail' person.pk %}">{{ person.name }}</a><p class="person-location">📍 {{ person.location }}</p></div></div><div class="tag-list">{% for skill in person.skills.all %}<span class="skill-tag">{{ skill.name }}</span>{% empty %}<span class="muted">No skills listed yet</span>{% endfor %}</div><div class="card-actions"><a class="btn btn-secondary btn-sm" href="{% url 'person_detail' person.pk %}">View profile</a>{% if person.user and person.user != user %}{% if person.follow_status == 'accepted' %}<span class="skill-tag" style="background:var(--success-bg);color:var(--success)">Connected</span><a class="btn btn-primary btn-sm" href="{% url 'chat_user' person.user.username %}">Message</a>{% elif person.follow_status == 'sent_pending' %}<span class="skill-tag" style="background:var(--warning-bg);color:var(--warning)">Request sent</span><form method="post" action="{% url 'cancel_follow_request' person.user.id %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Cancel</button></form>{% elif person.follow_status == 'received_pending' %}<form method="post" action="{% url 'accept_follow_request' person.incoming_request_id %}">{% csrf_token %}<button class="btn btn-success btn-sm">Accept</button></form><form method="post" action="{% url 'reject_follow_request' person.incoming_request_id %}">{% csrf_token %}<button class="btn btn-danger btn-sm">Reject</button></form>{% else %}<form method="post" action="{% url 'send_follow_request' person.user.id %}">{% csrf_token %}<button class="btn btn-primary btn-sm">Follow</button></form>{% endif %}{% elif person.user == user %}<a class="btn btn-secondary btn-sm" href="{% url 'edit_person_cbv' person.id %}">Edit profile</a>{% endif %}</div></article>
+        {% empty %}<section class="card empty-state"><div class="empty-state-icon">⌕</div><h2>No people found</h2><p class="muted">Try a broader location or skill search.</p><a class="btn btn-primary" style="margin-top:16px" href="{% url 'people' %}">View all people</a></section>{% endfor %}
+    </div>
+    {% if is_paginated %}<nav class="action-row" style="justify-content:center;margin-top:34px" aria-label="Pagination">{% if page_obj.has_previous %}<a class="btn btn-secondary btn-sm" href="?location={{ location|urlencode }}&skill={{ skill|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span class="muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="btn btn-secondary btn-sm" href="?location={{ location|urlencode }}&skill={{ skill|urlencode }}&page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

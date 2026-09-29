@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    home_view,
     PeopleView,
     person_form,
     edit_person,
@@ -44,6 +45,7 @@ router.register(
 # =========================
 
 urlpatterns = [
+    path("", home_view, name="home"),
 
     path(
         "people/",
