@@ -19,6 +19,17 @@
                 {% elif person.user == user %}<a href="{% url 'edit_person_cbv' person.id %}" class="btn btn-primary">Edit profile</a>{% endif %}
             </div>
             <div class="profile-skills"><p class="detail-label">Skills &amp; interests</p><div class="tag-list">{% for skill in person.skills.all %}<span class="skill-tag">{{ skill.name }}</span>{% empty %}<span class="muted">No skills listed yet.</span>{% endfor %}</div></div>
+            {% if person.email or person.linkedin_url %}
+                <div class="profile-contact">
+                    <p class="detail-label">Contact</p>
+                    {% if person.email %}
+                        <a class="contact-email" href="mailto:{{ person.email }}">📧 {{ person.email }}</a>
+                    {% endif %}
+                    {% if person.linkedin_url %}
+                        <a class="btn btn-secondary linkedin-link" href="{{ person.linkedin_url }}" target="_blank" rel="noopener noreferrer">🔗 View LinkedIn Profile</a>
+                    {% endif %}
+                </div>
+            {% endif %}
         </div>
     </article>
     {% if person.profile %}<article class="card details-card"><h2>About &amp; background</h2>{% if person.profile.bio %}<div style="margin-bottom:20px"><p class="detail-label">Bio</p><p class="muted">{{ person.profile.bio }}</p></div>{% endif %}{% if person.profile.education %}<div><p class="detail-label">Education</p><p class="muted">🎓 {{ person.profile.education }}</p></div>{% endif %}</article>{% endif %}

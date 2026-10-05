@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Person, Skill, Message
+from .models import Person, Skill, Message, MAX_PROFILE_SKILLS
 from django.contrib.auth.models import User
 
 
@@ -121,6 +121,12 @@ class PersonSerializer(serializers.ModelSerializer):
             "location",
             getattr(self.instance, "location", None)
         )
+
+        skills = data.get("skills")
+        if skills is not None and len(skills) > MAX_PROFILE_SKILLS:
+            raise serializers.ValidationError({
+                "skill_ids": f"You can add up to {MAX_PROFILE_SKILLS} skills to your profile."
+            })
 
         # Check duplicate name + location
 

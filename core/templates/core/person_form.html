@@ -53,11 +53,47 @@
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="id_skills">Skills &amp; Interests</label>
-                {{ form.skills }}
+                <label class="form-label" for="id_email">📧 Email</label>
+                {{ form.email }}
+                {% for error in form.email.errors %}
+                    <small class="field-error">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="id_linkedin_url">🔗 LinkedIn Profile</label>
+                {{ form.linkedin_url }}
                 <small style="color: var(--text-muted); display: block; margin-top: 6px;">
-                    Hold Ctrl (or Cmd) to select multiple skills.
+                    Add the full URL to your LinkedIn profile.
                 </small>
+                {% for error in form.linkedin_url.errors %}
+                    <small class="field-error">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="skillSearch">Your Skills</label>
+                <div
+                    class="skill-selector"
+                    id="skillSelector"
+                    data-search-url="{% url 'skill_search' %}"
+                    data-create-url="{% url 'skill_create' %}"
+                    data-max-skills="15"
+                >
+                    <div class="selected-skill-tags" id="selectedSkillTags" aria-live="polite"></div>
+                    {{ form.skills }}
+                    <div class="skill-search-wrap">
+                        <span aria-hidden="true">🔍</span>
+                        <input id="skillSearch" class="form-control" type="search" autocomplete="off" placeholder="Search or add a skill..." aria-describedby="skillHelp skillResults">
+                    </div>
+                    <small id="skillHelp" style="color: var(--text-muted); display: block; margin-top: 6px;">
+                        Select up to 15 skills. Start typing to find an existing skill or create a new one.
+                    </small>
+                    <div class="skill-results" id="skillResults" role="listbox" aria-live="polite"></div>
+                </div>
+                {% for error in form.skills.errors %}
+                    <small class="field-error">{{ error }}</small>
+                {% endfor %}
             </div>
 
             <div class="form-group">
@@ -233,4 +269,138 @@
 {% if google_maps_api_key %}
     <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=initGoogleMaps" async defer></script>
 {% endif %}
+<script>
+    (() => {
+        const selector = document.getElementById("skillSelector");
+        if (!selector) return;
+
+        const select = document.getElementById("id_skills");
+        const search = document.getElementById("skillSearch");
+        const tags = document.getElementById("selectedSkillTags");
+        const results = document.getElementById("skillResults");
+        const maxSkills = Number(selector.dataset.maxSkills);
+        let debounceTimer;
+
+        const csrfToken = () => document.querySelector("[name=csrfmiddlewaretoken]")?.value || "";
+        const selectedOptions = () => Array.from(select.options).filter((option) => option.selected);
+        const isSelected = (id) => selectedOptions().some((option) => option.value === String(id));
+
+        function renderTags() {
+            tags.replaceChildren();
+            selectedOptions().forEach((option) => {
+                const tag = document.createElement("span");
+                tag.className = "selected-skill-tag";
+                tag.textContent = option.text;
+
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.className = "selected-skill-remove";
+                remove.setAttribute("aria-label", `Remove ${option.text}`);
+                remove.textContent = "×";
+                remove.addEventListener("click", () => {
+                    option.selected = false;
+                    renderTags();
+                    search.focus();
+                });
+                tag.append(remove);
+                tags.append(tag);
+            });
+        }
+
+        function setMessage(message, kind = "") {
+            results.replaceChildren();
+            if (!message) return;
+            const item = document.createElement("p");
+            item.className = `skill-result-message ${kind}`;
+            item.textContent = message;
+            results.append(item);
+        }
+
+        function addSkill(skill) {
+            if (isSelected(skill.id)) {
+                setMessage(`${skill.name} is already selected.`, "muted");
+                return;
+            }
+            if (selectedOptions().length >= maxSkills) {
+                setMessage(`You can add up to ${maxSkills} skills. Remove one to add another.`, "error");
+                return;
+            }
+            let option = Array.from(select.options).find((item) => item.value === String(skill.id));
+            if (!option) {
+                option = new Option(skill.name, skill.id, true, true);
+                select.add(option);
+            }
+            option.selected = true;
+            renderTags();
+            search.value = "";
+            setMessage("");
+        }
+
+        function addResult(skill) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "skill-result-item";
+            button.textContent = skill.name;
+            button.addEventListener("click", () => addSkill(skill));
+            results.append(button);
+        }
+
+        async function createSkill(name) {
+            setMessage("Adding skill…", "muted");
+            const response = await fetch(selector.dataset.createUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-CSRFToken": csrfToken(),
+                },
+                body: new URLSearchParams({name}),
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                setMessage(data.error || "Unable to add that skill. Please try again.", "error");
+                return;
+            }
+            addSkill(data);
+        }
+
+        async function searchSkills() {
+            const query = search.value.trim();
+            setMessage(query ? "Searching…" : "Loading suggestions…", "muted");
+            try {
+                const response = await fetch(`${selector.dataset.searchUrl}?q=${encodeURIComponent(query)}`, {
+                    headers: {"X-Requested-With": "XMLHttpRequest"},
+                });
+                if (!response.ok) throw new Error("Search failed");
+                const data = await response.json();
+                results.replaceChildren();
+                const skills = data.skills || [];
+                const hasExactMatch = skills.some((skill) => skill.name.toLocaleLowerCase() === query.toLocaleLowerCase());
+                if (skills.length) {
+                    skills.forEach(addResult);
+                } else if (query) {
+                    setMessage("No matching skill found.", "muted");
+                } else {
+                    setMessage("No skill suggestions available yet.", "muted");
+                }
+                if (query && !hasExactMatch) {
+                    const addButton = document.createElement("button");
+                    addButton.type = "button";
+                    addButton.className = "skill-result-item skill-create-option";
+                    addButton.textContent = `+ Add “${query}”`;
+                    addButton.addEventListener("click", () => createSkill(query));
+                    results.append(addButton);
+                }
+            } catch (error) {
+                setMessage("Unable to search skills. Please try again.", "error");
+            }
+        }
+
+        search.addEventListener("input", () => {
+            window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(searchSkills, 200);
+        });
+        search.addEventListener("focus", searchSkills);
+        renderTags();
+    })();
+</script>
 {% endblock %}

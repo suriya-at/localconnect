@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 
 from rest_framework.test import APIClient
 
-from .models import Person
+from .models import Person, Skill, MAX_PROFILE_SKILLS
 
 
 class PersonAPITest(TestCase):
@@ -455,5 +455,96 @@ class LocationFeatureTest(TestCase):
         self.assertEqual(response.status_code, 302)
         person = Person.objects.get(name="Manual Location Person")
         self.assertEqual(person.location, "Custom Typed Location 123 Street")
+
+
+class ProfileContactDetailsTest(TestCase):
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner", password="password123")
+        self.other_user = User.objects.create_user(username="other", password="password123")
+        self.person = Person.objects.create(
+            user=self.owner,
+            name="Profile Owner",
+            location="Chennai"
+        )
+
+    def test_owner_can_save_contact_details(self):
+        self.client.login(username="owner", password="password123")
+        response = self.client.post(f"/edit/{self.person.id}/", {
+            "name": "Profile Owner",
+            "location": "Chennai",
+            "email": "owner@example.com",
+            "linkedin_url": "https://www.linkedin.com/in/profile-owner",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.person.refresh_from_db()
+        self.assertEqual(self.person.email, "owner@example.com")
+        self.assertEqual(self.person.linkedin_url, "https://www.linkedin.com/in/profile-owner")
+
+    def test_contact_details_render_only_when_present(self):
+        self.client.login(username="owner", password="password123")
+        response = self.client.get(f"/person/{self.person.id}/")
+        self.assertNotContains(response, "View LinkedIn Profile")
+
+        self.person.email = "owner@example.com"
+        self.person.linkedin_url = "https://www.linkedin.com/in/profile-owner"
+        self.person.save()
+        response = self.client.get(f"/person/{self.person.id}/")
+        self.assertContains(response, 'href="mailto:owner@example.com"')
+        self.assertContains(response, 'target="_blank"')
+        self.assertContains(response, 'rel="noopener noreferrer"')
+
+    def test_other_user_cannot_edit_owner_contact_details(self):
+        self.client.login(username="other", password="password123")
+        response = self.client.post(f"/edit/{self.person.id}/", {
+            "name": "Changed",
+            "location": "Mumbai",
+            "email": "other@example.com",
+            "linkedin_url": "https://www.linkedin.com/in/other",
+        })
+        self.assertEqual(response.status_code, 404)
+        self.person.refresh_from_db()
+        self.assertIsNone(self.person.email)
+
+
+class SkillSelectorTest(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="skillowner", password="password123")
+        self.person = Person.objects.create(user=self.user, name="Skill Owner", location="Chennai")
+        self.client.login(username="skillowner", password="password123")
+
+    def test_search_and_create_skill_reuses_case_insensitive_match(self):
+        Skill.objects.get_or_create(name="Machine Learning")
+        response = self.client.get("/skills/search/?q=machine")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["skills"][0]["name"], "Machine Learning")
+
+        response = self.client.post("/skills/create/", {"name": "Astrophotography"})
+        self.assertEqual(response.status_code, 200)
+        skill_id = response.json()["id"]
+
+        response = self.client.post("/skills/create/", {"name": " astrophotography "})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["id"], skill_id)
+        self.assertEqual(Skill.objects.filter(name__iexact="astrophotography").count(), 1)
+
+    def test_form_enforces_maximum_skill_limit(self):
+        skills = [Skill.objects.create(name=f"Skill {index}") for index in range(MAX_PROFILE_SKILLS + 1)]
+        from .forms import PersonForm
+        form = PersonForm(data={
+            "name": self.person.name,
+            "location": self.person.location,
+            "skills": [skill.id for skill in skills],
+        }, instance=self.person)
+        self.assertFalse(form.is_valid())
+        self.assertIn("skills", form.errors)
+
+    def test_people_search_matches_user_created_skill(self):
+        skill = Skill.objects.create(name="Astrophotography")
+        self.person.skills.add(skill)
+        response = self.client.get("/people/?skill=astrophotography")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Skill Owner")
 
 

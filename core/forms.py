@@ -1,5 +1,5 @@
 from django import forms
-from .models import Person
+from .models import Person, MAX_PROFILE_SKILLS
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 
@@ -9,7 +9,14 @@ class PersonForm(forms.ModelForm):
 
     class Meta:
         model = Person
-        fields = ["name", "location", "skills", "profile_picture"]
+        fields = [
+            "name",
+            "location",
+            "email",
+            "linkedin_url",
+            "skills",
+            "profile_picture",
+        ]
         widgets = {
             "name": forms.TextInput(attrs={
                 "class": "form-control",
@@ -19,6 +26,18 @@ class PersonForm(forms.ModelForm):
                 "id": "id_location",
                 "class": "form-control",
                 "placeholder": "Type location manually or click 'Select Location'"
+            }),
+            "email": forms.EmailInput(attrs={
+                "class": "form-control",
+                "placeholder": "yourname@example.com"
+            }),
+            "linkedin_url": forms.URLInput(attrs={
+                "class": "form-control",
+                "placeholder": "https://www.linkedin.com/in/username"
+            }),
+            "skills": forms.SelectMultiple(attrs={
+                "id": "id_skills",
+                "class": "skill-native-select",
             }),
         }
 
@@ -30,6 +49,14 @@ class PersonForm(forms.ModelForm):
             # Trim formatted address if longer than model max_length
             location = location[:100]
         return location
+
+    def clean_skills(self):
+        skills = self.cleaned_data.get("skills")
+        if skills and skills.count() > MAX_PROFILE_SKILLS:
+            raise forms.ValidationError(
+                f"You can add up to {MAX_PROFILE_SKILLS} skills to your profile."
+            )
+        return skills
         
 
 class RegisterForm(forms.ModelForm):

@@ -4,6 +4,7 @@ from django.conf.locale import de
 from django.core.serializers import python
 from django.db.migrations import serializer
 from django.shortcuts import render, redirect
+from django.http import JsonResponse
 from django.urls import reverse_lazy
 from .models import Person
 from .forms import PersonForm
@@ -37,8 +38,11 @@ from .filters import PersonFilter
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from .serializers import PersonSerializer, SkillSerializer, MessageSerializer
-from .models import Person, Message, FollowRequest
+from .models import Person, Message, FollowRequest, Skill, MAX_PROFILE_SKILLS
 from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
+from django.db.models.functions import Lower
+from django.views.decorators.http import require_GET, require_POST
 
 from rest_framework.parsers import MultiPartParser, FormParser
 
@@ -170,6 +174,50 @@ class PeopleView(LoginRequiredMixin, ListView):
 
 
     
+def _normalise_skill_name(value):
+    """Return a consistent, user-facing skill name or an empty string."""
+    return " ".join((value or "").split())
+
+
+@login_required
+@require_GET
+def skill_search(request):
+    query = _normalise_skill_name(request.GET.get("q", ""))
+    skills = Skill.objects.all()
+    if query:
+        skills = skills.filter(name__icontains=query)
+
+    skills = skills.order_by(Lower("name"))[:10]
+    return JsonResponse({
+        "skills": [{"id": skill.id, "name": skill.name} for skill in skills],
+        "max_skills": MAX_PROFILE_SKILLS,
+    })
+
+
+@login_required
+@require_POST
+def skill_create(request):
+    name = _normalise_skill_name(request.POST.get("name", ""))
+    if not name:
+        return JsonResponse({"error": "Enter a skill name."}, status=400)
+    if len(name) > 100:
+        return JsonResponse({"error": "A skill name must be 100 characters or fewer."}, status=400)
+
+    # The database constraint is the final guard against concurrent, differently
+    # cased submissions. Reuse the canonical skill whenever it already exists.
+    skill = Skill.objects.filter(name__iexact=name).first()
+    created = False
+    if skill is None:
+        try:
+            with transaction.atomic():
+                skill = Skill.objects.create(name=name)
+                created = True
+        except IntegrityError:
+            skill = Skill.objects.get(name__iexact=name)
+
+    return JsonResponse({"id": skill.id, "name": skill.name, "created": created})
+
+
 @login_required
 def person_form(request):
 

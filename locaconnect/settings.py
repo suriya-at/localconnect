@@ -321,6 +321,11 @@ STATIC_ROOT = BASE_DIR / "static"
 # Serve collectstatic output on Render (and other single-service deployments)
 # without requiring a separate Nginx/CDN configuration.
 STORAGES = {
+    # Keep uploaded profile and chat media on Django's local media storage.
+    # Django 5.1+ requires an explicit default entry whenever STORAGES is set.
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },

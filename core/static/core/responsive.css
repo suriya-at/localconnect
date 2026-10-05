@@ -108,4 +108,8 @@
     .auth-card {
         padding: 24px;
     }
+
+    .selected-skill-tag {
+        font-size: .8rem;
+    }
 }

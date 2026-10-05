@@ -1,10 +1,19 @@
 from django.contrib.auth.models import User
 from django.db import models
 from django.core.exceptions import ValidationError
+from django.db.models.functions import Lower
+
+
+MAX_PROFILE_SKILLS = 15
 
 
 class Skill(models.Model):
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100, unique=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="unique_skill_name_ci"),
+        ]
 
     def __str__(self):
         return self.name
@@ -21,6 +30,8 @@ class Person(models.Model):
 
     name = models.CharField(max_length=100)
     location = models.CharField(max_length=100)
+    email = models.EmailField(blank=True, null=True)
+    linkedin_url = models.URLField(blank=True, null=True)
     skills = models.ManyToManyField(
     Skill,
     blank=True

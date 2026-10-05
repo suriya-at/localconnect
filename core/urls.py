@@ -24,6 +24,8 @@ from .views import (
     accept_follow_request,
     reject_follow_request,
     cancel_follow_request,
+    skill_search,
+    skill_create,
 )
 
 
@@ -52,6 +54,9 @@ urlpatterns = [
         PeopleView.as_view(),
         name="people"
     ),
+
+    path("skills/search/", skill_search, name="skill_search"),
+    path("skills/create/", skill_create, name="skill_create"),
 
     path(
         "person-form/",

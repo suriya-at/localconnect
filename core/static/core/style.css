@@ -516,6 +516,22 @@ body.light .skill-tag {
 .person-name { color: var(--text-primary); font-size: 1.05rem; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .person-location { color: var(--text-secondary); font-size: .88rem; margin-top: 2px; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+.skill-native-select { display: none; }
+.skill-selector { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px; background: var(--bg-input); }
+.selected-skill-tags { display: flex; flex-wrap: wrap; gap: 8px; min-height: 4px; margin-bottom: 10px; }
+.selected-skill-tag { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 8px 6px 10px; border-radius: 999px; background: var(--primary-light); color: var(--primary); font-size: .86rem; font-weight: 700; }
+.selected-skill-remove { appearance: none; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; }
+.selected-skill-remove:hover, .selected-skill-remove:focus-visible { background: rgba(0, 0, 0, .1); }
+.skill-search-wrap { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-card); }
+.skill-search-wrap:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+.skill-search-wrap .form-control { border: 0; box-shadow: none; padding-left: 0; }
+.skill-search-wrap .form-control:focus { box-shadow: none; }
+.skill-results { display: grid; gap: 4px; margin-top: 10px; }
+.skill-result-item { width: 100%; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); cursor: pointer; font: inherit; padding: 9px 10px; text-align: left; }
+.skill-result-item:hover, .skill-result-item:focus-visible { background: var(--primary-light); color: var(--primary); }
+.skill-create-option { color: var(--primary); font-weight: 700; border-top: 1px solid var(--border-color); margin-top: 4px; }
+.skill-result-message { margin: 4px 0; font-size: .9rem; color: var(--text-muted); }
+.skill-result-message.error { color: var(--error); }
 .card-actions { border-top: 1px solid var(--border-color); padding-top: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: auto; }
 .request-panel { margin-bottom: 24px; padding: 20px; border-left: 4px solid var(--primary); }
 .request-list { display: grid; gap: 10px; margin-top: 14px; }
@@ -532,6 +548,10 @@ body.light .skill-tag {
 .profile-handle { color: var(--text-secondary); }
 .profile-actions { margin: 18px 0; }
 .profile-skills { border-top: 1px solid var(--border-color); padding-top: 16px; }
+.profile-contact { border-top: 1px solid var(--border-color); margin-top: 16px; padding-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.profile-contact .detail-label { width: 100%; }
+.contact-email { color: var(--primary); font-weight: 600; overflow-wrap: anywhere; }
+.linkedin-link { font-weight: 700; }
 .details-card { margin-top: 20px; }
 .details-card h2 { font-size: 1.1rem; margin-bottom: 18px; }
 .detail-label { color: var(--text-muted); font-size: .75rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; margin-bottom: 4px; }
