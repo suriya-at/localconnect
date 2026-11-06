@@ -1,4 +1,3 @@
-
 name: Deploy LocaConnect to Azure
 
 on:
@@ -26,6 +25,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
 
       - name: Install dependencies
         run: |
@@ -33,8 +33,27 @@ jobs:
           pip install -r requirements.txt
 
       - name: Check Django configuration
+        env:
+          SECRET_KEY: 'test-secret-key-for-github-actions-build-only'
+          DEBUG: 'True'
+          DATABASE_URL: ''
         run: |
-          python -m compileall -q .
+          python manage.py check
+
+      - name: Run test suite
+        env:
+          SECRET_KEY: 'test-secret-key-for-github-actions-build-only'
+          DEBUG: 'True'
+          DATABASE_URL: ''
+        run: |
+          python manage.py test
+
+      - name: Test static collection
+        env:
+          SECRET_KEY: 'test-secret-key-for-github-actions-build-only'
+          DEBUG: 'True'
+        run: |
+          python manage.py collectstatic --noinput
 
       - name: Upload application
         uses: actions/upload-artifact@v4
@@ -48,8 +67,9 @@ jobs:
             !.venv/
             !__pycache__/
             !.env
-            !venv/**
-            !.venv/**
+            !db.sqlite3
+            !db_backup.sqlite3
+            !static/
 
   deploy:
     runs-on: ubuntu-latest
@@ -71,4 +91,4 @@ jobs:
           app-name: ${{ env.AZURE_WEBAPP_NAME }}
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: .
-
+          startup-command: 'startup.sh'

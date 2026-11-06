@@ -41,16 +41,19 @@ except ImportError:
 # Security
 # ---------------------------------------------------------
 
-SECRET_KEY = config(
-    "SECRET_KEY",
-    default="django-insecure-gxkmzo#jp&22*nkzy+ap=!mv%mxk&_h2(elpz2wkq%4$r=7tr"
-)
-
 DEBUG = config(
     "DEBUG",
     default=False,
     cast=bool
 )
+
+SECRET_KEY = config(
+    "SECRET_KEY",
+    default="django-insecure-dev-only-secret-key-change-in-production" if DEBUG else ""
+)
+
+if not SECRET_KEY:
+    raise RuntimeError("SECRET_KEY must be set as an environment variable in production (DEBUG=False).")
 
 GOOGLE_MAPS_API_KEY = config(
     "GOOGLE_MAPS_API_KEY",
@@ -59,7 +62,7 @@ GOOGLE_MAPS_API_KEY = config(
 
 ALLOWED_HOSTS = config(
     "ALLOWED_HOSTS",
-    default=".onrender.com",
+    default="127.0.0.1,localhost,.azurewebsites.net,.azurecontainerapps.io,.onrender.com",
     cast=Csv()
 )
 
@@ -70,11 +73,29 @@ if not isinstance(ALLOWED_HOSTS, (list, tuple)):
         if s.strip()
     ]
 
+# Auto-add Azure hostname if present in Azure App Service environment
+azure_hostname = os.environ.get("WEBSITE_HOSTNAME", "").strip()
+if azure_hostname and azure_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(azure_hostname)
 
-# Render HTTPS / CSRF
-CSRF_TRUSTED_ORIGINS = [
-    "https://localconnect-sbg6.onrender.com",
-]
+
+# Azure / HTTPS / CSRF
+csrf_trusted_env = config(
+    "CSRF_TRUSTED_ORIGINS",
+    default="https://*.azurewebsites.net,https://*.azurecontainerapps.io,https://*.onrender.com,https://localconnect-sbg6.onrender.com,http://localhost:8000,http://127.0.0.1:8000",
+    cast=Csv()
+)
+
+CSRF_TRUSTED_ORIGINS = (
+    list(csrf_trusted_env)
+    if isinstance(csrf_trusted_env, (list, tuple))
+    else [s.strip() for s in str(csrf_trusted_env).split(",") if s.strip()]
+)
+
+if azure_hostname:
+    azure_origin = f"https://{azure_hostname}"
+    if azure_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(azure_origin)
 
 
 # ---------------------------------------------------------
@@ -229,11 +250,22 @@ try:
 
     ASGI_APPLICATION = "locaconnect.asgi.application"
 
-    CHANNEL_LAYERS = {
-        "default": {
-            "BACKEND": "channels.layers.InMemoryChannelLayer"
+    REDIS_URL = config("REDIS_URL", default="").strip()
+    if REDIS_URL:
+        CHANNEL_LAYERS = {
+            "default": {
+                "BACKEND": "channels_redis.core.RedisChannelLayer",
+                "CONFIG": {
+                    "hosts": [REDIS_URL],
+                },
+            }
         }
-    }
+    else:
+        CHANNEL_LAYERS = {
+            "default": {
+                "BACKEND": "channels.layers.InMemoryChannelLayer"
+            }
+        }
 
 except ImportError:
     pass
@@ -243,28 +275,31 @@ except ImportError:
 # Database
 # ---------------------------------------------------------
 
+db_url = config("DATABASE_URL", default="").strip()
+
 try:
     import dj_database_url
 
-    DATABASES = {
-        "default": dj_database_url.config(
-            default=config(
-                "DATABASE_URL",
-                default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
-            ),
-
-            conn_max_age=600,
-
-            conn_health_checks=True,
-        )
-    }
+    if db_url:
+        DATABASES = {
+            "default": dj_database_url.config(
+                default=db_url,
+                conn_max_age=600,
+                conn_health_checks=True,
+            )
+        }
+    else:
+        DATABASES = {
+            "default": {
+                "ENGINE": "django.db.backends.sqlite3",
+                "NAME": BASE_DIR / "db.sqlite3",
+            }
+        }
 
 except ImportError:
-
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
@@ -317,6 +352,7 @@ USE_TZ = True
 STATIC_URL = "/static/"
 
 STATIC_ROOT = BASE_DIR / "static"
+STATIC_ROOT.mkdir(parents=True, exist_ok=True)
 
 # Serve collectstatic output on Render (and other single-service deployments)
 # without requiring a separate Nginx/CDN configuration.

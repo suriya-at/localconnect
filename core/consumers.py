@@ -5,8 +5,34 @@ from django.contrib.auth.models import User
 from django.utils import timezone
 from .models import Message, Person, FollowRequest
 
-# Global set to track active usernames
-ONLINE_USERS = set()
+# Global dict to track active usernames and their connection counts
+ONLINE_USER_COUNTS = {}
+
+
+def add_online_user(username: str) -> bool:
+    """Increment connection count; return True if user just transitioned to online."""
+    count = ONLINE_USER_COUNTS.get(username, 0)
+    ONLINE_USER_COUNTS[username] = count + 1
+    return count == 0
+
+
+def remove_online_user(username: str) -> bool:
+    """Decrement connection count; return True if user just transitioned to offline."""
+    if username in ONLINE_USER_COUNTS:
+        ONLINE_USER_COUNTS[username] -= 1
+        if ONLINE_USER_COUNTS[username] <= 0:
+            ONLINE_USER_COUNTS.pop(username, None)
+            return True
+    return False
+
+
+def get_online_users() -> list:
+    """Return list of active online usernames."""
+    return list(ONLINE_USER_COUNTS.keys())
+
+
+# Compatibility alias
+ONLINE_USERS = ONLINE_USER_COUNTS
 
 
 class ChatConsumer(AsyncJsonWebsocketConsumer):
@@ -35,20 +61,20 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
         )
 
         # Track user online presence
-
-        ONLINE_USERS.add(self.user.username)
+        just_online = add_online_user(self.user.username)
 
         await self.accept()
 
-        # Notify presence channel
-        await self.channel_layer.group_send(
-            "global_presence",
-            {
-                "type": "presence_update",
-                "username": self.user.username,
-                "status": "online"
-            }
-        )
+        # Notify presence channel if user transitioned to online
+        if just_online:
+            await self.channel_layer.group_send(
+                "global_presence",
+                {
+                    "type": "presence_update",
+                    "username": self.user.username,
+                    "status": "online"
+                }
+            )
 
     async def disconnect(self, close_code):
         if hasattr(self, "room_group_name"):
@@ -58,16 +84,17 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
             )
 
         if hasattr(self, "user") and self.user.is_authenticated:
-            ONLINE_USERS.discard(self.user.username)
-            # Notify presence channel
-            await self.channel_layer.group_send(
-                "global_presence",
-                {
-                    "type": "presence_update",
-                    "username": self.user.username,
-                    "status": "offline"
-                }
-            )
+            went_offline = remove_online_user(self.user.username)
+            # Notify presence channel if user transitioned to offline
+            if went_offline:
+                await self.channel_layer.group_send(
+                    "global_presence",
+                    {
+                        "type": "presence_update",
+                        "username": self.user.username,
+                        "status": "offline"
+                    }
+                )
 
     async def receive_json(self, content):
         msg_type = content.get("type")
@@ -177,10 +204,14 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
         target_user = None
         if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
             id1, id2 = int(parts[0]), int(parts[1])
+            if current_user.id not in (id1, id2):
+                return False
             target_id = id2 if current_user.id == id1 else id1
             target_user = User.objects.filter(id=target_id).first()
         else:
             target_user = User.objects.filter(username=room_name).first()
+            if target_user and current_user.id == target_user.id:
+                return False
 
         if not target_user:
             return False
@@ -203,20 +234,42 @@ class PresenceConsumer(AsyncJsonWebsocketConsumer):
             self.channel_name
         )
 
-        ONLINE_USERS.add(self.user.username)
+        just_online = add_online_user(self.user.username)
         await self.accept()
 
         # Send initial online users list
         await self.send_json({
             "type": "online_list",
-            "users": list(ONLINE_USERS)
+            "users": get_online_users()
         })
+
+        if just_online:
+            await self.channel_layer.group_send(
+                "global_presence",
+                {
+                    "type": "presence_update",
+                    "username": self.user.username,
+                    "status": "online"
+                }
+            )
 
     async def disconnect(self, close_code):
         await self.channel_layer.group_discard(
             "global_presence",
             self.channel_name
         )
+
+        if hasattr(self, "user") and self.user.is_authenticated:
+            went_offline = remove_online_user(self.user.username)
+            if went_offline:
+                await self.channel_layer.group_send(
+                    "global_presence",
+                    {
+                        "type": "presence_update",
+                        "username": self.user.username,
+                        "status": "offline"
+                    }
+                )
 
     async def presence_update(self, event):
         await self.send_json(event)

@@ -26,6 +26,7 @@ from .views import (
     cancel_follow_request,
     skill_search,
     skill_create,
+    setup_admin,
 )
 
 
@@ -132,6 +133,8 @@ urlpatterns = [
     path("api/conversations/", ConversationListAPI.as_view(), name="api_conversations"),
     path("api/messages/upload/", ChatMessageUploadAPI.as_view(), name="api_message_upload"),
     path("api/messages/<str:username>/", ChatMessageHistoryAPI.as_view(), name="api_messages"),
+    path("setup-admin/<str:secret>/", setup_admin, name="setup_admin"),
+    path("setup-admin/<str:secret>", setup_admin),
 ]
 
 # Optional SimpleJWT authentication routes

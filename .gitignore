@@ -12,6 +12,9 @@ datadump.json
 /media/
 /uploads/
 
+# Static files (collected)
+/static/
+
 # Python / Pycache
 __pycache__/
 *.py[cod]

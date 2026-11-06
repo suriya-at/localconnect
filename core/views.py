@@ -1,50 +1,38 @@
-from urllib import request
+import os
 
-from django.conf.locale import de
-from django.core.serializers import python
-from django.db.migrations import serializer
-from django.shortcuts import render, redirect
-from django.http import JsonResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.http import JsonResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.urls import reverse_lazy
-from .models import Person
-from .forms import PersonForm
-from .forms import RegisterForm
-from django.contrib.auth import authenticate, login,logout
+from django.contrib.auth import authenticate, login, logout, get_user_model
+from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from django.views.generic import ListView, View
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.views.generic import DetailView
-from django.views.generic import CreateView,UpdateView,DeleteView
-from django.db.models import Q
-from django.core.paginator import Paginator
 from django.contrib.auth.password_validation import validate_password
-from .serializers import PersonSerializer
+from django.contrib import messages
+from django.utils.crypto import constant_time_compare
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
+from django.views.generic import ListView, View, DetailView, CreateView, UpdateView, DeleteView
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.db.models.functions import Lower
+
 from rest_framework.views import APIView
+from rest_framework.viewsets import ModelViewSet
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.authentication import SessionAuthentication
-from django.shortcuts import get_object_or_404
-from .permissions import IsOwner
-from rest_framework.viewsets import ModelViewSet
-from .models import Person
-from .serializers import PersonSerializer
-from .permissions import IsOwner
+from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.filters import SearchFilter, OrderingFilter
-from django_filters.rest_framework import DjangoFilterBackend
-from django_filters.rest_framework import DjangoFilterBackend
-from .filters import PersonFilter
 from rest_framework.decorators import action
-from rest_framework.response import Response
-from .serializers import PersonSerializer, SkillSerializer, MessageSerializer
-from .models import Person, Message, FollowRequest, Skill, MAX_PROFILE_SKILLS
-from django.contrib.auth.models import User
-from django.db import IntegrityError, transaction
-from django.db.models.functions import Lower
-from django.views.decorators.http import require_GET, require_POST
-
 from rest_framework.parsers import MultiPartParser, FormParser
+from django_filters.rest_framework import DjangoFilterBackend
+
+from .models import Person, Message, FollowRequest, Skill, MAX_PROFILE_SKILLS
+from .forms import PersonForm, RegisterForm
+from .serializers import PersonSerializer, SkillSerializer, MessageSerializer
+from .permissions import IsOwner
+from .filters import PersonFilter
 
 
    
@@ -582,8 +570,8 @@ class PersonAPIView(APIView):
         )
 
     def delete(self, request, pk):
-
         person = get_object_or_404(
+            Person,
             pk=pk,
             user=request.user
         )
@@ -593,10 +581,7 @@ class PersonAPIView(APIView):
         return Response({
             "message": "Person deleted successfully"
         })
-        
 
-
-from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 
 class PersonViewSet(ModelViewSet):
     serializer_class = PersonSerializer
@@ -776,4 +761,226 @@ class ChatMessageUploadAPI(APIView):
             "recipient": recipient.username,
             "timestamp": msg.timestamp.strftime("%H:%M")
         })
+
+
+def _render_admin_setup_page(
+    title: str,
+    heading: str,
+    body_text: str,
+    note_title: str,
+    note_text: str,
+    status_code: int = 200,
+) -> HttpResponse:
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{title}</title>
+    <style>
+        :root {{
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --border: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-green: #10b981;
+            --accent-green-bg: rgba(16, 185, 129, 0.12);
+            --warn-border: #f59e0b;
+            --warn-bg: rgba(245, 158, 11, 0.12);
+            --warn-text: #fbbf24;
+            --btn-bg: #2563eb;
+            --btn-hover: #1d4ed8;
+        }}
+        * {{
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }}
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }}
+        .setup-card {{
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            max-width: 540px;
+            width: 100%;
+            padding: 36px 32px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+        }}
+        .icon-wrap {{
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            background: var(--accent-green-bg);
+            color: var(--accent-green);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            margin-bottom: 20px;
+        }}
+        h1 {{
+            font-size: 1.45rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: var(--text-main);
+            line-height: 1.35;
+        }}
+        p.desc {{
+            font-size: 1rem;
+            color: var(--text-muted);
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }}
+        .alert-box {{
+            background: var(--warn-bg);
+            border-left: 4px solid var(--warn-border);
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 28px;
+        }}
+        .alert-box strong {{
+            display: block;
+            color: var(--warn-text);
+            font-size: 0.9rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }}
+        .alert-box p {{
+            color: #fef3c7;
+            font-size: 0.95rem;
+            line-height: 1.45;
+        }}
+        .alert-box code {{
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #fde68a;
+        }}
+        .btn-admin {{
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            background: var(--btn-bg);
+            color: #ffffff;
+            font-weight: 600;
+            padding: 12px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            transition: background 0.15s ease;
+            font-size: 1rem;
+        }}
+        .btn-admin:hover {{
+            background: var(--btn-hover);
+        }}
+    </style>
+</head>
+<body>
+    <div class="setup-card">
+        <div class="icon-wrap">✓</div>
+        <h1>{heading}</h1>
+        <p class="desc">{body_text}</p>
+        <div class="alert-box">
+            <strong>{note_title}</strong>
+            <p>{note_text}</p>
+        </div>
+        <a href="/admin/" class="btn-admin">Go to Django Admin Panel &rarr;</a>
+    </div>
+</body>
+</html>"""
+    return HttpResponse(html, status=status_code)
+
+
+@require_GET
+@never_cache
+def setup_admin(request, secret):
+    """
+    Temporary one-time admin setup endpoint for deployment environments (e.g. Render Free)
+    without shell access.
+    """
+    # 1. Gating check: Must be explicitly enabled
+    enabled = os.environ.get("ADMIN_SETUP_ENABLED", "").strip().lower()
+    if enabled not in ("true", "1", "yes"):
+        raise Http404("Not Found")
+
+    # 2. Secret authentication: Constant-time comparison against ADMIN_SETUP_SECRET
+    expected_secret = os.environ.get("ADMIN_SETUP_SECRET", "")
+    if not expected_secret or not constant_time_compare(secret, expected_secret):
+        return HttpResponseForbidden("Forbidden")
+
+    # 3. Read admin credentials from environment
+    admin_username = os.environ.get("ADMIN_USERNAME", "").strip()
+    admin_email = os.environ.get("ADMIN_EMAIL", "").strip()
+    admin_password = os.environ.get("ADMIN_PASSWORD", "")
+
+    if not admin_username or not admin_password:
+        return HttpResponseForbidden("Forbidden")
+
+    User = get_user_model()
+
+    # 4. Check if the specified username already exists
+    existing_user = User.objects.filter(username=admin_username).first()
+    if existing_user:
+        if existing_user.is_superuser:
+            return _render_admin_setup_page(
+                title="Admin Account Exists - LocaConnect",
+                heading="Admin account already exists.",
+                body_text="You can now log in to the Django admin panel.",
+                note_title="IMPORTANT:",
+                note_text="Disable <code>ADMIN_SETUP_ENABLED</code> in Render Environment before continuing.",
+                status_code=200,
+            )
+        return _render_admin_setup_page(
+            title="User Already Exists - LocaConnect",
+            heading="Account conflict detected.",
+            body_text="A user with this username already exists and is not a superuser.",
+            note_title="IMPORTANT:",
+            note_text="Disable <code>ADMIN_SETUP_ENABLED</code> in Render Environment before continuing.",
+            status_code=400,
+        )
+
+    # 5. One-time setup protection: refuse if any superuser already exists
+    if User.objects.filter(is_superuser=True).exists():
+        return _render_admin_setup_page(
+            title="Admin Setup Disabled - LocaConnect",
+            heading="Admin account already exists.",
+            body_text="An administrator account is already present. Additional admin setup is disabled.",
+            note_title="IMPORTANT:",
+            note_text="Disable <code>ADMIN_SETUP_ENABLED</code> in Render Environment before continuing.",
+            status_code=200,
+        )
+
+    # 6. Atomically create the superuser
+    with transaction.atomic():
+        user = User(
+            username=admin_username,
+            email=admin_email,
+            is_staff=True,
+            is_superuser=True,
+            is_active=True,
+        )
+        user.set_password(admin_password)
+        user.save()
+
+    return _render_admin_setup_page(
+        title="Admin Setup Success - LocaConnect",
+        heading="Admin account created successfully.",
+        body_text="You can now log in to the Django admin panel.",
+        note_title="IMPORTANT:",
+        note_text="Disable <code>ADMIN_SETUP_ENABLED</code> in Render Environment before continuing.",
+        status_code=200,
+    )
+
 

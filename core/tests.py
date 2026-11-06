@@ -1,5 +1,10 @@
 from django.test import TestCase
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from secrets import token_urlsafe
+from unittest.mock import patch
 
 from rest_framework.test import APIClient
 
@@ -546,5 +551,170 @@ class SkillSelectorTest(TestCase):
         response = self.client.get("/people/?skill=astrophotography")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Skill Owner")
+
+
+class ProvisionAdminCommandTest(TestCase):
+
+    def test_command_is_disabled_without_the_deployment_gate(self):
+        with patch.dict("os.environ", {"BOOTSTRAP_ADMIN_ON_DEPLOY": "false"}, clear=False):
+            with self.assertRaises(CommandError):
+                call_command("provision_admin")
+
+    def test_command_creates_and_updates_one_administrator(self):
+        username = f"deployment-admin-{token_urlsafe(8)}"
+        password = f"{token_urlsafe(24)}Aa1!"
+        environment = {
+            "BOOTSTRAP_ADMIN_ON_DEPLOY": "true",
+            "DJANGO_ADMIN_USERNAME": username,
+            "DJANGO_ADMIN_PASSWORD": password,
+        }
+        with patch.dict("os.environ", environment, clear=False):
+            call_command("provision_admin")
+            call_command("provision_admin")
+
+        users = User.objects.filter(username=username)
+        self.assertEqual(users.count(), 1)
+        user = users.get()
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.check_password(password))
+
+
+class SetupAdminEndpointTest(TestCase):
+
+    def setUp(self):
+        self.secret = "test-secure-setup-token-987"
+        self.username = "render_admin"
+        self.email = "admin@example.com"
+        self.password = "SuperSecurePassword123!"
+
+    def test_returns_404_when_disabled_or_missing(self):
+        # 1. When variable is missing
+        with patch.dict("os.environ", {}, clear=True):
+            response = self.client.get(f"/setup-admin/{self.secret}/")
+            self.assertEqual(response.status_code, 404)
+
+        # 2. When variable is explicitly false
+        with patch.dict("os.environ", {"ADMIN_SETUP_ENABLED": "false"}, clear=True):
+            response = self.client.get(f"/setup-admin/{self.secret}/")
+            self.assertEqual(response.status_code, 404)
+
+    def test_returns_403_when_secret_invalid_or_missing(self):
+        env = {
+            "ADMIN_SETUP_ENABLED": "true",
+            "ADMIN_SETUP_SECRET": self.secret,
+            "ADMIN_USERNAME": self.username,
+            "ADMIN_EMAIL": self.email,
+            "ADMIN_PASSWORD": self.password,
+        }
+        with patch.dict("os.environ", env, clear=True):
+            # Wrong secret in URL
+            response = self.client.get("/setup-admin/wrong-token/")
+            self.assertEqual(response.status_code, 403)
+
+        # Missing secret in environment
+        env_no_secret = {
+            "ADMIN_SETUP_ENABLED": "true",
+            "ADMIN_USERNAME": self.username,
+            "ADMIN_EMAIL": self.email,
+            "ADMIN_PASSWORD": self.password,
+        }
+        with patch.dict("os.environ", env_no_secret, clear=True):
+            response = self.client.get(f"/setup-admin/{self.secret}/")
+            self.assertEqual(response.status_code, 403)
+
+    def test_returns_403_when_credentials_missing_in_env(self):
+        env = {
+            "ADMIN_SETUP_ENABLED": "true",
+            "ADMIN_SETUP_SECRET": self.secret,
+            "ADMIN_USERNAME": "",
+            "ADMIN_EMAIL": self.email,
+            "ADMIN_PASSWORD": "",
+        }
+        with patch.dict("os.environ", env, clear=True):
+            response = self.client.get(f"/setup-admin/{self.secret}/")
+            self.assertEqual(response.status_code, 403)
+
+    def test_creates_superuser_successfully(self):
+        env = {
+            "ADMIN_SETUP_ENABLED": "true",
+            "ADMIN_SETUP_SECRET": self.secret,
+            "ADMIN_USERNAME": self.username,
+            "ADMIN_EMAIL": self.email,
+            "ADMIN_PASSWORD": self.password,
+        }
+        with patch.dict("os.environ", env, clear=True):
+            response = self.client.get(f"/setup-admin/{self.secret}/")
+            self.assertEqual(response.status_code, 200)
+
+            # Check required response text
+            content = response.content.decode("utf-8")
+            self.assertIn("Admin account created successfully.", content)
+            self.assertIn("You can now log in to the Django admin panel.", content)
+            self.assertIn("IMPORTANT:", content)
+            self.assertIn("Disable <code>ADMIN_SETUP_ENABLED</code> in Render Environment before continuing.", content)
+            # NEVER expose password
+            self.assertNotIn(self.password, content)
+
+        # Verify created user in database
+        User = get_user_model()
+        user = User.objects.get(username=self.username)
+        self.assertEqual(user.email, self.email)
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.check_password(self.password))
+
+    def test_refuses_duplicate_and_extra_superuser_creation(self):
+        env = {
+            "ADMIN_SETUP_ENABLED": "true",
+            "ADMIN_SETUP_SECRET": self.secret,
+            "ADMIN_USERNAME": self.username,
+            "ADMIN_EMAIL": self.email,
+            "ADMIN_PASSWORD": self.password,
+        }
+        with patch.dict("os.environ", env, clear=True):
+            # First request creates user
+            res1 = self.client.get(f"/setup-admin/{self.secret}/")
+            self.assertEqual(res1.status_code, 200)
+
+            # Second request with same credentials refuses duplicate
+            res2 = self.client.get(f"/setup-admin/{self.secret}/")
+            self.assertEqual(res2.status_code, 200)
+            self.assertIn("Admin account already exists.", res2.content.decode("utf-8"))
+            self.assertNotIn(self.password, res2.content.decode("utf-8"))
+
+        User = get_user_model()
+        self.assertEqual(User.objects.filter(username=self.username).count(), 1)
+
+        # Attempt to create another admin under a different username when superuser exists
+        env_another = {
+            "ADMIN_SETUP_ENABLED": "true",
+            "ADMIN_SETUP_SECRET": self.secret,
+            "ADMIN_USERNAME": "second_admin",
+            "ADMIN_EMAIL": "second@example.com",
+            "ADMIN_PASSWORD": "SecondPassword123!",
+        }
+        with patch.dict("os.environ", env_another, clear=True):
+            res3 = self.client.get(f"/setup-admin/{self.secret}/")
+            self.assertEqual(res3.status_code, 200)
+            self.assertIn("Admin account already exists.", res3.content.decode("utf-8"))
+            self.assertEqual(User.objects.filter(username="second_admin").count(), 0)
+
+    def test_supports_both_with_and_without_trailing_slash(self):
+        env = {
+            "ADMIN_SETUP_ENABLED": "true",
+            "ADMIN_SETUP_SECRET": self.secret,
+            "ADMIN_USERNAME": self.username,
+            "ADMIN_EMAIL": self.email,
+            "ADMIN_PASSWORD": self.password,
+        }
+        with patch.dict("os.environ", env, clear=True):
+            # Without trailing slash
+            response = self.client.get(f"/setup-admin/{self.secret}")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("Admin account created successfully.", response.content.decode("utf-8"))
+
 
 
