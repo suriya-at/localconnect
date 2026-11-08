@@ -1,38 +1,946 @@
+
 {% extends 'core/base.html' %}
 {% load static %}
+
 {% block title %}Messages — LocaConnect{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'core/chat.css' %}">{% endblock %}
-{% block content %}
-<div class="chat-page"><div class="chat-app {% if target_user %}has-target{% endif %}">
-  <aside class="chat-sidebar" aria-label="Conversations">
-    <div class="chat-sidebar-header"><div class="chat-user-details"><div class="avatar">{{ current_user.username|slice:':1'|upper }}</div><div><strong>{{ current_user.username }}</strong><p class="muted" style="font-size:.78rem">Your conversations</p></div></div><a href="{% url 'people' %}" class="icon-btn" title="Find people" aria-label="Find people">⌕</a></div>
-    <div class="search-container"><label class="search-box"><span aria-hidden="true">⌕</span><input id="contactSearch" type="search" placeholder="Search conversations" aria-label="Search conversations"></label></div>
-    <div class="contact-list" id="contactList">{% for contact in contacts %}<a href="{% url 'chat_user' contact.username %}" class="contact-item {% if target_username == contact.username %}active{% endif %}" data-username="{{ contact.username }}"><div class="avatar">{% if contact.person and contact.person.profile_picture %}<img src="{{ contact.person.profile_picture.url }}" alt="">{% else %}{{ contact.username|slice:':1'|upper }}{% endif %}<span class="online-dot offline-dot" id="dot-{{ contact.username }}"></span></div><div class="contact-details"><div class="contact-top"><span class="contact-name">{{ contact.person.name|default:contact.username }}</span><span class="contact-time" id="time-{{ contact.username }}"></span></div><div class="contact-bottom"><span class="last-msg" id="last-{{ contact.username }}">@{{ contact.username }}</span><span class="unread-badge" id="unread-{{ contact.username }}" hidden>0</span></div></div></a>{% empty %}<div class="empty-chat-state"><div class="empty-chat-icon">◌</div><p>No accepted connections yet.</p><a href="{% url 'people' %}">Find people</a></div>{% endfor %}</div>
-  </aside>
-  <main class="chat-workspace">
-  {% if target_user %}
-    <header class="chat-header"><div class="chat-user-details"><div class="avatar">{% if target_user.person and target_user.person.profile_picture %}<img src="{{ target_user.person.profile_picture.url }}" alt="">{% else %}{{ target_user.username|slice:':1'|upper }}{% endif %}<span class="online-dot offline-dot" id="activeHeaderDot"></span></div><div><div class="contact-name" style="font-size:1rem">{{ target_user.person.name|default:target_user.username }}</div><div class="chat-user-status" id="activeHeaderStatus">@{{ target_user.username }}</div></div></div></header>
-    <div class="messages-container" id="messagesContainer" aria-live="polite"><div class="date-separator"><span>Conversation</span></div></div><div class="typing-line" id="typingIndicator" aria-live="polite"></div>
-    <form class="chat-composer" id="messageForm" novalidate><div class="attachment-preview" id="attachmentPreview" hidden><img id="previewImg" alt=""><span id="previewName"></span><button type="button" class="icon-btn" id="clearAttachment" aria-label="Remove attachment">×</button></div><div class="composer-input-row"><input type="file" id="fileInput" accept="image/*" hidden><button type="button" class="icon-btn" id="attachmentButton" title="Attach image" aria-label="Attach image">⌇</button><input type="text" id="messageInput" class="composer-input" placeholder="Type a message…" autocomplete="off"><button class="send-btn" type="submit" title="Send message" aria-label="Send message">➤</button></div></form>
-  {% else %}<section class="empty-chat-state"><div class="empty-chat-icon">◌</div><h1>Select a conversation</h1><p>Choose an accepted connection to start messaging securely.</p></section>{% endif %}
-  </main>
-</div></div>
+
+{% block extra_css %}
+<style>
+/* MAIN LAYOUT */
+.chat-page {
+    min-height: 80vh;
+    padding: 25px;
+    display: flex;
+    justify-content: center;
+}
+
+.chat-app {
+    width: 100%;
+    max-width: 1200px;
+    height: 75vh;
+    min-height: 550px;
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    overflow: hidden;
+    border: 1px solid var(--border-color, #333);
+    border-radius: 18px;
+    background: var(--card-bg, #171717);
+    color: var(--text-color, #fff);
+    box-shadow: 0 10px 35px rgba(0,0,0,.15);
+}
+
+/* SIDEBAR */
+.chat-sidebar {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border-color, #333);
+    min-width: 0;
+}
+
+.chat-sidebar-header {
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.chat-user-details {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.chat-user-details p {
+    margin: 4px 0 0;
+}
+
+.muted {
+    opacity: .6;
+}
+
+.avatar {
+    width: 43px;
+    height: 43px;
+    min-width: 43px;
+    border-radius: 50%;
+    background: #6558e8;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    position: relative;
+}
+
+.avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.search-container {
+    padding: 0 15px 15px;
+}
+
+.search-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: var(--input-bg, #252525);
+}
+
+.search-box input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: inherit;
+}
+
+.contact-list {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.contact-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 18px;
+    text-decoration: none;
+    color: inherit;
+    border-top: 1px solid var(--border-color, #333);
+    transition: background .2s;
+}
+
+.contact-item:hover,
+.contact-item.active {
+    background: rgba(110,95,240,.15);
+}
+
+.contact-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.contact-top,
+.contact-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.contact-name {
+    font-weight: 600;
+}
+
+.last-msg,
+.contact-time {
+    font-size: 12px;
+    opacity: .65;
+}
+
+.last-msg {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.unread-badge {
+    background: #6558e8;
+    color: white;
+    border-radius: 20px;
+    padding: 3px 7px;
+    font-size: 11px;
+}
+
+.online-dot {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: 2px solid var(--card-bg, #171717);
+    bottom: 0;
+    right: 0;
+}
+
+.offline-dot {
+    background: #888;
+}
+
+/* CHAT WORKSPACE */
+.chat-workspace {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+.chat-header {
+    padding: 17px 22px;
+    border-bottom: 1px solid var(--border-color, #333);
+}
+
+.chat-user-status {
+    font-size: 12px;
+    opacity: .65;
+    margin-top: 4px;
+}
+
+.messages-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.date-separator {
+    text-align: center;
+    margin-bottom: 15px;
+    font-size: 12px;
+    opacity: .6;
+}
+
+.message-row {
+    display: flex;
+    width: 100%;
+}
+
+.message-row.outgoing {
+    justify-content: flex-end;
+}
+
+.message-row.incoming {
+    justify-content: flex-start;
+}
+
+.message-bubble {
+    max-width: 70%;
+    padding: 11px 15px;
+    border-radius: 15px;
+    background: var(--input-bg, #292929);
+    overflow-wrap: anywhere;
+}
+
+.outgoing .message-bubble {
+    background: #6558e8;
+    color: white;
+    border-bottom-right-radius: 4px;
+}
+
+.incoming .message-bubble {
+    border-bottom-left-radius: 4px;
+}
+
+.message-meta {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 10px;
+    opacity: .7;
+}
+
+.message-attachment {
+    display: block;
+    max-width: 230px;
+    max-height: 230px;
+    object-fit: cover;
+    border-radius: 10px;
+    margin-top: 5px;
+}
+
+.read-status {
+    color: #a5f3fc;
+}
+
+.typing-line {
+    min-height: 20px;
+    padding: 0 22px;
+    font-size: 12px;
+    opacity: .65;
+}
+
+/* MESSAGE INPUT */
+.chat-composer {
+    padding: 15px 20px;
+    border-top: 1px solid var(--border-color, #333);
+}
+
+.composer-input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.composer-input {
+    flex: 1;
+    min-width: 0;
+    padding: 13px 16px;
+    border: 1px solid var(--border-color, #444);
+    border-radius: 25px;
+    outline: none;
+    background: var(--input-bg, #252525);
+    color: inherit;
+}
+
+.composer-input:focus {
+    border-color: #6558e8;
+}
+
+.icon-btn,
+.send-btn {
+    width: 42px;
+    height: 42px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--input-bg, #292929);
+    color: inherit;
+    font-size: 18px;
+}
+
+.send-btn {
+    background: #6558e8;
+    color: white;
+}
+
+.icon-btn:hover,
+.send-btn:hover {
+    opacity: .8;
+}
+
+.attachment-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+}
+
+.attachment-preview img {
+    width: 45px;
+    height: 45px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+/* EMPTY STATES */
+.empty-chat-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 25px;
+    opacity: .8;
+}
+
+.empty-chat-icon {
+    font-size: 45px;
+    margin-bottom: 12px;
+    color: #8b7ff5;
+}
+
+.empty-chat-state a {
+    color: #8b7ff5;
+    text-decoration: none;
+    margin-top: 10px;
+}
+
+/* MOBILE */
+@media (max-width: 700px) {
+    .chat-page {
+        padding: 10px;
+    }
+
+    .chat-app {
+        height: 78vh;
+        min-height: 450px;
+        grid-template-columns: 1fr;
+    }
+
+    .chat-sidebar {
+        display: none;
+    }
+
+    .chat-app:not(.has-target) .chat-sidebar {
+        display: flex;
+    }
+
+    .chat-app:not(.has-target) .chat-workspace {
+        display: none;
+    }
+
+    .chat-app.has-target .chat-sidebar {
+        display: none;
+    }
+
+    .chat-app.has-target .chat-workspace {
+        display: flex;
+    }
+
+    .message-bubble {
+        max-width: 85%;
+    }
+
+    .chat-header {
+        padding: 13px;
+    }
+
+    .messages-container {
+        padding: 13px;
+    }
+
+    .chat-composer {
+        padding: 10px;
+    }
+}
+</style>
 {% endblock %}
+
+{% block content %}
+<div class="chat-page">
+    <div class="chat-app {% if target_user %}has-target{% endif %}">
+
+        <aside class="chat-sidebar" aria-label="Conversations">
+
+            <div class="chat-sidebar-header">
+                <div class="chat-user-details">
+                    <div class="avatar">
+                        {{ current_user.username|slice:':1'|upper }}
+                    </div>
+                    <div>
+                        <strong>{{ current_user.username }}</strong>
+                        <p class="muted" style="font-size:.78rem">
+                            Your conversations
+                        </p>
+                    </div>
+                </div>
+
+                <a href="{% url 'people' %}"
+                   class="icon-btn"
+                   title="Find people"
+                   aria-label="Find people">⌕</a>
+            </div>
+
+            <div class="search-container">
+                <label class="search-box">
+                    <span aria-hidden="true">⌕</span>
+                    <input id="contactSearch"
+                           type="search"
+                           placeholder="Search conversations"
+                           aria-label="Search conversations">
+                </label>
+            </div>
+
+            <div class="contact-list" id="contactList">
+
+                {% for contact in contacts %}
+                <a href="{% url 'chat_user' contact.username %}"
+                   class="contact-item {% if target_username == contact.username %}active{% endif %}"
+                   data-username="{{ contact.username }}">
+
+                    <div class="avatar">
+                        {% if contact.person and contact.person.profile_picture %}
+                            <img src="{{ contact.person.profile_picture.url }}" alt="">
+                        {% else %}
+                            {{ contact.username|slice:':1'|upper }}
+                        {% endif %}
+
+                        <span class="online-dot offline-dot"
+                              id="dot-{{ contact.username }}"></span>
+                    </div>
+
+                    <div class="contact-details">
+                        <div class="contact-top">
+                            <span class="contact-name">
+                                {{ contact.person.name|default:contact.username }}
+                            </span>
+
+                            <span class="contact-time"
+                                  id="time-{{ contact.username }}"></span>
+                        </div>
+
+                        <div class="contact-bottom">
+                            <span class="last-msg"
+                                  id="last-{{ contact.username }}">@{{ contact.username }}</span>
+
+                            <span class="unread-badge"
+                                  id="unread-{{ contact.username }}" hidden>0</span>
+                        </div>
+                    </div>
+                </a>
+
+                {% empty %}
+                <div class="empty-chat-state">
+                    <div class="empty-chat-icon">◌</div>
+                    <p>No accepted connections yet.</p>
+                    <a href="{% url 'people' %}">Find people</a>
+                </div>
+                {% endfor %}
+
+            </div>
+        </aside>
+
+        <main class="chat-workspace">
+
+            {% if target_user %}
+
+            <header class="chat-header">
+                <div class="chat-user-details">
+
+                    <div class="avatar">
+                        {% if target_user.person and target_user.person.profile_picture %}
+                            <img src="{{ target_user.person.profile_picture.url }}" alt="">
+                        {% else %}
+                            {{ target_user.username|slice:':1'|upper }}
+                        {% endif %}
+
+                        <span class="online-dot offline-dot"
+                              id="activeHeaderDot"></span>
+                    </div>
+
+                    <div>
+                        <div class="contact-name" style="font-size:1rem">
+                            {{ target_user.person.name|default:target_user.username }}
+                        </div>
+
+                        <div class="chat-user-status" id="activeHeaderStatus">
+                            @{{ target_user.username }}
+                        </div>
+                    </div>
+
+                </div>
+            </header>
+
+            <div class="messages-container"
+                 id="messagesContainer"
+                 aria-live="polite">
+
+                <div class="date-separator">
+                    <span>Conversation</span>
+                </div>
+
+            </div>
+
+            <div class="typing-line"
+                 id="typingIndicator"
+                 aria-live="polite"></div>
+
+            <form class="chat-composer"
+                  id="messageForm"
+                  novalidate>
+
+                <div class="attachment-preview"
+                     id="attachmentPreview"
+                     hidden>
+
+                    <img id="previewImg" alt="">
+                    <span id="previewName"></span>
+
+                    <button type="button"
+                            class="icon-btn"
+                            id="clearAttachment"
+                            aria-label="Remove attachment">×</button>
+                </div>
+
+                <div class="composer-input-row">
+
+                    <input type="file"
+                           id="fileInput"
+                           accept="image/*"
+                           hidden>
+
+                    <button type="button"
+                            class="icon-btn"
+                            id="attachmentButton"
+                            title="Attach image"
+                            aria-label="Attach image">⌇</button>
+
+                    <input type="text"
+                           id="messageInput"
+                           class="composer-input"
+                           placeholder="Type a message…"
+                           autocomplete="off">
+
+                    <button class="send-btn"
+                            type="submit"
+                            title="Send message"
+                            aria-label="Send message">➤</button>
+
+                </div>
+            </form>
+
+            {% else %}
+
+            <section class="empty-chat-state">
+                <div class="empty-chat-icon">◌</div>
+                <h1>Select a conversation</h1>
+                <p>Choose an accepted connection to start messaging securely.</p>
+            </section>
+
+            {% endif %}
+
+        </main>
+    </div>
+</div>
+{% endblock %}
+
 {% block extra_js %}
 <script>
-const currentUser = "{{ current_user.username|escapejs }}", targetUser = "{{ target_username|default:''|escapejs }}";
-let selectedFile = null, chatSocket = null, presenceSocket = null, typingTimer = null;
+const currentUser = "{{ current_user.username|escapejs }}",
+      targetUser = "{{ target_username|default:''|escapejs }}";
+
+let selectedFile = null,
+    chatSocket = null,
+    presenceSocket = null,
+    typingTimer = null;
+
 const byId = id => document.getElementById(id);
-function scrollToBottom(){ const c=byId('messagesContainer'); if(c) c.scrollTop=c.scrollHeight; }
-function escapeHtml(value){ const d=document.createElement('div'); d.textContent=value || ''; return d.innerHTML; }
-function updateOnlineStatus(username, online){ const dot=byId(`dot-${username}`); if(dot) dot.classList.toggle('offline-dot', !online); if(username===targetUser){ const headerDot=byId('activeHeaderDot'), status=byId('activeHeaderStatus'); if(headerDot) headerDot.classList.toggle('offline-dot',!online); if(status) status.textContent=online ? 'Online' : 'Offline'; } }
-function initPresence(){ const protocol=location.protocol==='https:'?'wss://':'ws://'; presenceSocket=new WebSocket(protocol+location.host+'/ws/presence/'); presenceSocket.onmessage=e=>{const data=JSON.parse(e.data); if(data.type==='online_list') data.users.forEach(u=>updateOnlineStatus(u,true)); if(data.type==='presence_update') updateOnlineStatus(data.username,data.status==='online');}; presenceSocket.onclose=()=>setTimeout(initPresence,3000); }
-function loadConversations(){ fetch('/api/conversations/').then(r=>r.ok?r.json():[]).then(items=>items.forEach(item=>{const last=byId(`last-${item.username}`), time=byId(`time-${item.username}`), unread=byId(`unread-${item.username}`); if(last && item.last_message) last.textContent=(item.last_message_sender===currentUser?'You: ':'')+item.last_message; if(time) time.textContent=item.last_message_time || ''; if(unread){ unread.textContent=item.unread_count || 0; unread.hidden=!(item.unread_count>0 && item.username!==targetUser); }})).catch(()=>{}); }
-function appendMessage(msg){ const container=byId('messagesContainer'); if(!container) return; const outgoing=msg.sender===currentUser, row=document.createElement('div'); row.className=`message-row ${outgoing?'outgoing':'incoming'}`; const attachment=msg.attachment_url ? `<img src="${msg.attachment_url}" class="message-attachment" alt="Shared image">` : ''; row.innerHTML=`<div class="message-bubble">${msg.content?`<div>${escapeHtml(msg.content)}</div>`:''}${attachment}<div class="message-meta"><span>${msg.timestamp||'Just now'}</span>${outgoing?`<span class="read-status">${msg.is_read?'✓✓':'✓'}</span>`:''}</div></div>`; container.appendChild(row); }
-function connectChatSocket(roomName){ if(!roomName) return; const protocol=location.protocol==='https:'?'wss://':'ws://'; chatSocket=new WebSocket(protocol+location.host+`/ws/chat/${roomName}/`); chatSocket.onopen=()=>chatSocket.send(JSON.stringify({type:'read_receipt',sender:targetUser})); chatSocket.onmessage=e=>{const data=JSON.parse(e.data); if(data.type==='chat_message_broadcast'){ appendMessage(data); scrollToBottom(); loadConversations(); if(data.sender===targetUser && chatSocket.readyState===WebSocket.OPEN) chatSocket.send(JSON.stringify({type:'read_receipt',sender:targetUser})); } else if(data.type==='typing_broadcast'){ byId('typingIndicator').textContent=data.is_typing ? `${targetUser} is typing…` : ''; } else if(data.type==='read_receipt_broadcast' && data.reader===targetUser){ document.querySelectorAll('.message-row.outgoing .read-status').forEach(el=>el.textContent='✓✓'); }}; chatSocket.onclose=()=>setTimeout(()=>connectChatSocket(roomName),3000); }
-function sendMessage(){ const input=byId('messageInput'), content=input.value.trim(); if((!content&&!selectedFile)||!chatSocket||chatSocket.readyState!==WebSocket.OPEN) return; const dispatch=url=>{chatSocket.send(JSON.stringify({type:'chat_message',recipient:targetUser,content,attachment_url:url||''})); input.value=''; clearAttachment();}; if(selectedFile){const data=new FormData(); data.append('attachment',selectedFile); data.append('recipient',targetUser); fetch('/api/messages/upload/',{method:'POST',headers:{'X-CSRFToken':getCookie('csrftoken')},body:data}).then(r=>r.ok?r.json():Promise.reject()).then(d=>dispatch(d.attachment_url)).catch(()=>{});} else dispatch(''); }
-function clearAttachment(){selectedFile=null; const input=byId('fileInput'), preview=byId('attachmentPreview'); if(input) input.value=''; if(preview) preview.hidden=true;}
-function getCookie(name){return document.cookie.split(';').map(c=>c.trim()).find(c=>c.startsWith(name+'='))?.split('=').slice(1).join('=');}
-document.addEventListener('DOMContentLoaded',()=>{initPresence();loadConversations();setInterval(loadConversations,10000);const search=byId('contactSearch');if(search)search.addEventListener('input',e=>document.querySelectorAll('.contact-item').forEach(item=>item.hidden=!item.textContent.toLowerCase().includes(e.target.value.toLowerCase())));const form=byId('messageForm'), input=byId('messageInput'), file=byId('fileInput');if(form)form.addEventListener('submit',e=>{e.preventDefault();sendMessage();});if(input)input.addEventListener('input',()=>{if(!chatSocket||chatSocket.readyState!==WebSocket.OPEN)return;chatSocket.send(JSON.stringify({type:'typing',is_typing:true}));clearTimeout(typingTimer);typingTimer=setTimeout(()=>chatSocket.readyState===WebSocket.OPEN&&chatSocket.send(JSON.stringify({type:'typing',is_typing:false})),700);});if(byId('attachmentButton'))byId('attachmentButton').onclick=()=>file.click();if(file)file.onchange=e=>{const f=e.target.files[0];if(!f)return;selectedFile=f;byId('previewImg').src=URL.createObjectURL(f);byId('previewName').textContent=f.name;byId('attachmentPreview').hidden=false;};if(byId('clearAttachment'))byId('clearAttachment').onclick=clearAttachment;if(targetUser){fetch('/api/conversations/').then(r=>r.json()).then(items=>connectChatSocket((items.find(i=>i.username===targetUser)||{}).room_name)).catch(()=>{});fetch(`/api/messages/${encodeURIComponent(targetUser)}/`).then(r=>r.ok?r.json():[]).then(items=>{const c=byId('messagesContainer');if(c){c.innerHTML='<div class="date-separator"><span>Conversation</span></div>';items.forEach(appendMessage);scrollToBottom();}}).catch(()=>{});}});
+
+function scrollToBottom() {
+    const c = byId('messagesContainer');
+    if (c) c.scrollTop = c.scrollHeight;
+}
+
+function escapeHtml(value) {
+    const d = document.createElement('div');
+    d.textContent = value || '';
+    return d.innerHTML;
+}
+
+function updateOnlineStatus(username, online) {
+    const dot = byId(`dot-${username}`);
+
+    if (dot) {
+        dot.classList.toggle('offline-dot', !online);
+    }
+
+    if (username === targetUser) {
+        const headerDot = byId('activeHeaderDot');
+        const status = byId('activeHeaderStatus');
+
+        if (headerDot) {
+            headerDot.classList.toggle('offline-dot', !online);
+        }
+
+        if (status) {
+            status.textContent = online ? 'Online' : 'Offline';
+        }
+    }
+}
+
+function initPresence() {
+    const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+
+    presenceSocket = new WebSocket(
+        protocol + location.host + '/ws/presence/'
+    );
+
+    presenceSocket.onmessage = e => {
+        const data = JSON.parse(e.data);
+
+        if (data.type === 'online_list') {
+            data.users.forEach(u => updateOnlineStatus(u, true));
+        }
+
+        if (data.type === 'presence_update') {
+            updateOnlineStatus(data.username, data.status === 'online');
+        }
+    };
+
+    presenceSocket.onclose = () => setTimeout(initPresence, 3000);
+}
+
+function loadConversations() {
+    fetch('/api/conversations/')
+        .then(r => r.ok ? r.json() : [])
+        .then(items => items.forEach(item => {
+            const last = byId(`last-${item.username}`);
+            const time = byId(`time-${item.username}`);
+            const unread = byId(`unread-${item.username}`);
+
+            if (last && item.last_message) {
+                last.textContent =
+                    (item.last_message_sender === currentUser ? 'You: ' : '') +
+                    item.last_message;
+            }
+
+            if (time) {
+                time.textContent = item.last_message_time || '';
+            }
+
+            if (unread) {
+                unread.textContent = item.unread_count || 0;
+                unread.hidden = !(
+                    item.unread_count > 0 &&
+                    item.username !== targetUser
+                );
+            }
+        }))
+        .catch(() => {});
+}
+
+function appendMessage(msg) {
+    const container = byId('messagesContainer');
+    if (!container) return;
+
+    const outgoing = msg.sender === currentUser;
+    const row = document.createElement('div');
+
+    row.className = `message-row ${outgoing ? 'outgoing' : 'incoming'}`;
+
+    const attachment = msg.attachment_url
+        ? `<img src="${msg.attachment_url}" class="message-attachment" alt="Shared image">`
+        : '';
+
+    row.innerHTML = `
+        <div class="message-bubble">
+            ${msg.content ? `<div>${escapeHtml(msg.content)}</div>` : ''}
+            ${attachment}
+            <div class="message-meta">
+                <span>${msg.timestamp || 'Just now'}</span>
+                ${outgoing
+                    ? `<span class="read-status">${msg.is_read ? '✓✓' : '✓'}</span>`
+                    : ''}
+            </div>
+        </div>
+    `;
+
+    container.appendChild(row);
+}
+
+function connectChatSocket(roomName) {
+    if (!roomName) return;
+
+    const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+
+    chatSocket = new WebSocket(
+        protocol + location.host + `/ws/chat/${roomName}/`
+    );
+
+    chatSocket.onopen = () => {
+        chatSocket.send(JSON.stringify({
+            type: 'read_receipt',
+            sender: targetUser
+        }));
+    };
+
+    chatSocket.onmessage = e => {
+        const data = JSON.parse(e.data);
+
+        if (data.type === 'chat_message_broadcast') {
+            appendMessage(data);
+            scrollToBottom();
+            loadConversations();
+
+            if (
+                data.sender === targetUser &&
+                chatSocket.readyState === WebSocket.OPEN
+            ) {
+                chatSocket.send(JSON.stringify({
+                    type: 'read_receipt',
+                    sender: targetUser
+                }));
+            }
+        }
+
+        else if (data.type === 'typing_broadcast') {
+            byId('typingIndicator').textContent =
+                data.is_typing ? `${targetUser} is typing…` : '';
+        }
+
+        else if (
+            data.type === 'read_receipt_broadcast' &&
+            data.reader === targetUser
+        ) {
+            document.querySelectorAll(
+                '.message-row.outgoing .read-status'
+            ).forEach(el => el.textContent = '✓✓');
+        }
+    };
+
+    chatSocket.onclose = () => {
+        setTimeout(() => connectChatSocket(roomName), 3000);
+    };
+}
+
+function sendMessage() {
+    const input = byId('messageInput');
+    const content = input.value.trim();
+
+    if (
+        (!content && !selectedFile) ||
+        !chatSocket ||
+        chatSocket.readyState !== WebSocket.OPEN
+    ) {
+        return;
+    }
+
+    const dispatch = url => {
+        chatSocket.send(JSON.stringify({
+            type: 'chat_message',
+            recipient: targetUser,
+            content,
+            attachment_url: url || ''
+        }));
+
+        input.value = '';
+        clearAttachment();
+    };
+
+    if (selectedFile) {
+        const data = new FormData();
+
+        data.append('attachment', selectedFile);
+        data.append('recipient', targetUser);
+
+        fetch('/api/messages/upload/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: data
+        })
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(d => dispatch(d.attachment_url))
+        .catch(() => {});
+    }
+
+    else {
+        dispatch('');
+    }
+}
+
+function clearAttachment() {
+    selectedFile = null;
+
+    const input = byId('fileInput');
+    const preview = byId('attachmentPreview');
+
+    if (input) input.value = '';
+    if (preview) preview.hidden = true;
+}
+
+function getCookie(name) {
+    return document.cookie
+        .split(';')
+        .map(c => c.trim())
+        .find(c => c.startsWith(name + '='))
+        ?.split('=')
+        .slice(1)
+        .join('=');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initPresence();
+    loadConversations();
+
+    setInterval(loadConversations, 10000);
+
+    const search = byId('contactSearch');
+
+    if (search) {
+        search.addEventListener('input', e => {
+            document.querySelectorAll('.contact-item').forEach(item => {
+                item.hidden = !item.textContent
+                    .toLowerCase()
+                    .includes(e.target.value.toLowerCase());
+            });
+        });
+    }
+
+    const form = byId('messageForm');
+    const input = byId('messageInput');
+    const file = byId('fileInput');
+
+    if (form) {
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            sendMessage();
+        });
+    }
+
+    if (input) {
+        input.addEventListener('input', () => {
+            if (!chatSocket || chatSocket.readyState !== WebSocket.OPEN) {
+                return;
+            }
+
+            chatSocket.send(JSON.stringify({
+                type: 'typing',
+                is_typing: true
+            }));
+
+            clearTimeout(typingTimer);
+
+            typingTimer = setTimeout(() => {
+                chatSocket.readyState === WebSocket.OPEN &&
+                chatSocket.send(JSON.stringify({
+                    type: 'typing',
+                    is_typing: false
+                }));
+            }, 700);
+        });
+    }
+
+    if (byId('attachmentButton')) {
+        byId('attachmentButton').onclick = () => file.click();
+    }
+
+    if (file) {
+        file.onchange = e => {
+            const f = e.target.files[0];
+            if (!f) return;
+
+            selectedFile = f;
+
+            byId('previewImg').src = URL.createObjectURL(f);
+            byId('previewName').textContent = f.name;
+            byId('attachmentPreview').hidden = false;
+        };
+    }
+
+    if (byId('clearAttachment')) {
+        byId('clearAttachment').onclick = clearAttachment;
+    }
+
+    if (targetUser) {
+        fetch('/api/conversations/')
+            .then(r => r.json())
+            .then(items => {
+                connectChatSocket(
+                    (items.find(i => i.username === targetUser) || {}).room_name
+                );
+            })
+            .catch(() => {});
+
+        fetch(`/api/messages/${encodeURIComponent(targetUser)}/`)
+            .then(r => r.ok ? r.json() : [])
+            .then(items => {
+                const c = byId('messagesContainer');
+
+                if (c) {
+                    c.innerHTML =
+                        '<div class="date-separator"><span>Conversation</span></div>';
+
+                    items.forEach(appendMessage);
+                    scrollToBottom();
+                }
+            })
+            .catch(() => {});
+    }
+});
 </script>
 {% endblock %}

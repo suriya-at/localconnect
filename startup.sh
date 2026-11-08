@@ -23,3 +23,4 @@ echo "Starting Daphne ASGI server on 0.0.0.0:${SERVER_PORT}..."
 
 # Exec Daphne ASGI server to support both HTTP and WebSockets
 exec python -m daphne -b 0.0.0.0 -p "${SERVER_PORT}" locaconnect.asgi:application
+

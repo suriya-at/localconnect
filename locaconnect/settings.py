@@ -43,17 +43,14 @@ except ImportError:
 
 DEBUG = config(
     "DEBUG",
-    default=False,
+    default=True,
     cast=bool
 )
 
 SECRET_KEY = config(
     "SECRET_KEY",
-    default="django-insecure-dev-only-secret-key-change-in-production" if DEBUG else ""
+    default="django-insecure-gxkmzo#jp&22*nkzy+ap=!mv%mxk&_h2(elpz2wkq%4$r=7tr"
 )
-
-if not SECRET_KEY:
-    raise RuntimeError("SECRET_KEY must be set as an environment variable in production (DEBUG=False).")
 
 GOOGLE_MAPS_API_KEY = config(
     "GOOGLE_MAPS_API_KEY",
@@ -96,6 +93,13 @@ if azure_hostname:
     azure_origin = f"https://{azure_hostname}"
     if azure_origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(azure_origin)
+
+# Azure Reverse Proxy & Production SSL / Cookie Security
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
+    SESSION_COOKIE_SECURE = config("SESSION_COOKIE_SECURE", default=True, cast=bool)
+    CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=True, cast=bool)
 
 
 # ---------------------------------------------------------
@@ -375,6 +379,7 @@ STORAGES = {
 MEDIA_URL = "/media/"
 
 MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------
@@ -383,8 +388,14 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 MAILERS = {
     "default": {
-        "BACKEND":
-            "django.core.mail.backends.console.EmailBackend",
+        "BACKEND": config(
+            "EMAIL_BACKEND",
+            default=(
+                "django.core.mail.backends.smtp.EmailBackend"
+                if not DEBUG
+                else "django.core.mail.backends.console.EmailBackend"
+            ),
+        ),
     },
 }
 

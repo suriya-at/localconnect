@@ -32,3 +32,4 @@ EXPOSE 8000
 
 # Run startup script
 CMD ["/app/startup.sh"]
+
